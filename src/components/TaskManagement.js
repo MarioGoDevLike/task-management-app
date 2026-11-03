@@ -38,6 +38,7 @@ import {
   buildTaskDescription,
   validateDescriptionForFirestore,
   ensureImageDataUrlsFitTaskStorage,
+  getTaskSaveErrorMessage,
 } from '../utils/taskImages';
 import {
   collection,
@@ -67,17 +68,6 @@ import {
   Plus,
   LayoutGrid,
 } from 'lucide-react';
-
-/** Map Firebase / API errors when saving tasks with large descriptions. */
-function getTaskSaveErrorMessage(error, description) {
-  const msg = String(error?.response?.data?.message || error?.message || '');
-  if (msg.includes('longer than') || msg.includes('1048487')) {
-    return 'Task content is too large. Remove some images or use smaller photos.';
-  }
-  const sizeErr = validateDescriptionForFirestore(description);
-  if (sizeErr) return sizeErr;
-  return msg || 'Failed to save task';
-}
 
 /** Plain-text description from the create-task form → safe HTML for Firestore. */
 function plainTextToSafeDescriptionHtml(text) {
@@ -110,6 +100,8 @@ const MobileTaskCard = styled.button`
   border: 1px solid var(--wp-border);
   border-radius: var(--wp-radius-lg);
   background: var(--wp-surface);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
   padding: 14px;
   cursor: pointer;
   transition: border-color 0.15s, box-shadow 0.15s;
@@ -143,6 +135,18 @@ const MobileTaskCard = styled.button`
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
+  }
+
+  transition: transform var(--wp-dur) var(--wp-ease-spring), box-shadow var(--wp-dur) var(--wp-ease-out),
+    border-color var(--wp-dur-fast) var(--wp-ease-out), background-color var(--wp-dur-fast) var(--wp-ease-out);
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--wp-shadow-md);
+  }
+
+  &:active {
+    transform: translateY(0) scale(0.985);
   }
 `;
 
@@ -271,6 +275,10 @@ const ProjectDropdownMenu = styled.div`
   z-index: 50;
   padding: 4px;
   background: var(--wp-surface-elevated);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
+  animation: wp-drop-in 200ms var(--wp-ease-out) both;
+  transform-origin: top center;
   border: 1px solid var(--wp-border);
   border-radius: var(--wp-radius-lg);
   box-shadow: var(--wp-shadow-lg);
@@ -586,6 +594,8 @@ const KanbanTask = styled.article`
   position: relative;
   padding: 10px 12px;
   background: var(--wp-surface);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
   border: 1px solid var(--wp-border);
   border-radius: var(--wp-radius);
   box-shadow: var(--wp-shadow-sm);
@@ -609,6 +619,16 @@ const KanbanTask = styled.article`
   &[data-dragging='true'] {
     border-color: var(--wp-primary-border);
     box-shadow: var(--wp-shadow-lg);
+  }
+
+  &[data-dragging='false'] {
+    transition: transform var(--wp-dur) var(--wp-ease-spring), box-shadow var(--wp-dur) var(--wp-ease-out),
+      border-color var(--wp-dur-fast) var(--wp-ease-out);
+  }
+
+  &[data-dragging='false']:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--wp-shadow-md);
   }
 `;
 
@@ -728,6 +748,8 @@ const ListViewShell = styled.div`
   min-height: 0;
   overflow: auto;
   background: var(--wp-surface);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
   border: 1px solid var(--wp-border);
   border-radius: var(--wp-radius-lg);
 
@@ -812,6 +834,8 @@ const EmptyState = styled.div`
   border: 1px dashed var(--wp-border-strong);
   border-radius: var(--wp-radius-lg);
   background: var(--wp-surface);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
   color: var(--wp-text-muted);
 
   h3 {
@@ -1197,6 +1221,9 @@ const DeleteModal = styled.div`
   right: 0;
   bottom: 0;
   background: var(--wp-overlay);
+  backdrop-filter: var(--wp-overlay-blur);
+  -webkit-backdrop-filter: var(--wp-overlay-blur);
+  animation: wp-fade-in 220ms var(--wp-ease-out) both;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1205,14 +1232,16 @@ const DeleteModal = styled.div`
 `;
 
 const DeleteModalContent = styled.div`
-  background: var(--wp-surface);
+  background: var(--wp-surface-elevated);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
+  animation: wp-pop-in 420ms var(--wp-ease-spring) both;
   border-radius: var(--wp-radius-lg);
   padding: 32px;
   max-width: 480px;
   width: 100%;
   box-shadow: var(--wp-shadow-xl);
   position: relative;
-  animation: slideIn 0.2s ease-out;
   
   @keyframes slideIn {
     from {
@@ -1341,6 +1370,9 @@ const AssignModal = styled.div`
   right: 0;
   bottom: 0;
   background: var(--wp-overlay);
+  backdrop-filter: var(--wp-overlay-blur);
+  -webkit-backdrop-filter: var(--wp-overlay-blur);
+  animation: wp-fade-in 220ms var(--wp-ease-out) both;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1349,14 +1381,16 @@ const AssignModal = styled.div`
 `;
 
 const AssignModalContent = styled.div`
-  background: var(--wp-surface);
+  background: var(--wp-surface-elevated);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
+  animation: wp-pop-in 420ms var(--wp-ease-spring) both;
   border-radius: var(--wp-radius-lg);
   padding: 32px;
   max-width: 520px;
   width: 100%;
   box-shadow: var(--wp-shadow-xl);
   position: relative;
-  animation: slideIn 0.2s ease-out;
   
   @keyframes slideIn {
     from {
@@ -1614,18 +1648,11 @@ const TaskManagement = () => {
   const navigate = useNavigate();
   const ownerId = user?._id || user?.id;
   const { tasks, setTasks, isLoading: tasksLoading } = useTasks();
-  const [newTask, setNewTask] = useState('');
-  const [newDescription, setNewDescription] = useState('');
-  const [newPriority, setNewPriority] = useState('medium');
-  const [newDueDate, setNewDueDate] = useState('');
   const [filter, setFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [isCreatingTask, setIsCreatingTask] = useState(false);
   const [isSavingTask, setIsSavingTask] = useState(false);
-  const [newTaskImages, setNewTaskImages] = useState([]);
   const [editingTask, setEditingTask] = useState(null);
-  const [showAddModal, setShowAddModal] = useState(false);
   const [showImageModal, setShowImageModal] = useState(false);
   const [selectedTask, setSelectedTask] = useState(null);
   const [editForm, setEditForm] = useState({
@@ -1696,17 +1723,6 @@ const TaskManagement = () => {
     }
   }, [location.state, projects]);
 
-  useEffect(() => {
-    if (location.state?.openCreateTask) {
-      if (selectedProjectId) {
-        setShowAddModal(true);
-      } else {
-        toast.error('Create or select a project first');
-      }
-      window.history.replaceState({}, document.title);
-    }
-  }, [location.state, selectedProjectId]);
-
   const formats = [
     'header', 'bold', 'italic', 'underline', 'strike',
     'list', 'bullet', 'color', 'background',
@@ -1761,16 +1777,6 @@ const TaskManagement = () => {
       await insertImageIntoQuill(file);
     };
   }, [insertImageIntoQuill]);
-
-  const handleCreateAttachFiles = async (files) => {
-    const { items, errors } = await processTaskImageFiles(files, newTaskImages.length);
-    errors.forEach((msg) => toast.error(msg));
-    if (items.length) {
-      setNewTaskImages((prev) => [...prev, ...items]);
-    } else if (files?.length) {
-      toast.error('Could not add file — use PNG, JPG, GIF, or WebP under 5MB');
-    }
-  };
 
   const handleEditAttachFiles = async (files) => {
     const existingCount = parseImagesFromDescription(editForm.description).length;
@@ -1971,53 +1977,6 @@ const TaskManagement = () => {
     return [...base, ...orphans];
   }, [kanbanColumns, tasks]);
 
-  const addTask = async (e) => {
-    e.preventDefault();
-    if (isCreatingTask) return;
-    if (newTask.trim() === '') return;
-    if (!selectedProjectId) {
-      toast.error('Create/select a project first');
-      return;
-    }
-
-    try {
-      setIsCreatingTask(true);
-      const optimizedUrls = await ensureImageDataUrlsFitTaskStorage(
-        newTaskImages.map((img) => img.dataUrl)
-      );
-      const description = buildTaskDescription(newDescription, optimizedUrls);
-      const sizeError = validateDescriptionForFirestore(description);
-      if (sizeError) {
-        toast.error(sizeError);
-        return;
-      }
-      const response = await tasksAPI.createTask({
-        title: newTask.trim(),
-        description,
-        priority: newPriority,
-        dueDate: newDueDate || null,
-        projectId: selectedProjectId,
-      });
-      
-      setTasks([...tasks, response.data]);
-      setNewTask('');
-      setNewDescription('');
-      setNewPriority('medium');
-      setNewDueDate('');
-      setNewTaskImages([]);
-      setShowAddModal(false);
-      toast.success('Task added successfully!');
-    } catch (error) {
-      console.error('Error adding task:', error);
-      toast.error(getTaskSaveErrorMessage(error, buildTaskDescription(
-        newDescription,
-        newTaskImages.map((img) => img.dataUrl)
-      )));
-    } finally {
-      setIsCreatingTask(false);
-    }
-  };
-
   const openInlineAdd = (columnStatus) => {
     setInlineAddByColumn((prev) => ({
       ...prev,
@@ -2093,7 +2052,7 @@ const TaskManagement = () => {
 
   const submitInlineAdd = async (event, columnStatus) => {
     event.preventDefault();
-    if (inlineAddingColumn || isCreatingTask || inlineReadingImages) return;
+    if (inlineAddingColumn || inlineReadingImages) return;
 
     const draft = getInlineAddDraft(columnStatus);
     const title = (draft.title || '').trim();
@@ -2314,16 +2273,6 @@ const TaskManagement = () => {
   const closeEditModal = () => {
     setEditingTask(null);
     setEditForm({ title: '', description: '', priority: 'medium', status: 'pending', dueDate: '' });
-  };
-
-  const closeAddModal = () => {
-    if (isCreatingTask) return;
-    setShowAddModal(false);
-    setNewTask('');
-    setNewDescription('');
-    setNewPriority('medium');
-    setNewDueDate('');
-    setNewTaskImages([]);
   };
 
   const handleTaskClick = (task) => {
@@ -2990,26 +2939,6 @@ const TaskManagement = () => {
       ) : null}
       </>
       )}
-
-      <TaskFormModal
-        mode="create"
-        open={showAddModal}
-        onClose={closeAddModal}
-        onSubmit={addTask}
-        title={newTask}
-        onTitleChange={setNewTask}
-        description={newDescription}
-        onDescriptionChange={setNewDescription}
-        priority={newPriority}
-        onPriorityChange={setNewPriority}
-        dueDate={newDueDate}
-        onDueDateChange={setNewDueDate}
-        isSubmitting={isCreatingTask}
-        attachments={newTaskImages}
-        onAttachmentsChange={setNewTaskImages}
-        onAttachFiles={handleCreateAttachFiles}
-        titleError={!newTask.trim() ? 'Task name is required' : undefined}
-      />
 
       <TaskFormModal
         mode="edit"

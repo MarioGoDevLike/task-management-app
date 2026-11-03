@@ -29,7 +29,7 @@ const DashboardContainer = styled.div`
   padding: 16px 20px 32px;
   max-width: 1600px;
   margin: 0 auto;
-  background: var(--wp-bg);
+  background: transparent;
   min-height: 100%;
 
   @media (max-width: 768px) {
@@ -51,9 +51,23 @@ const StatCard = styled.div`
   column-gap: 12px;
   align-items: center;
   background: var(--wp-surface);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
   border-radius: var(--wp-radius-lg);
   padding: 14px 16px;
   border: 1px solid var(--wp-border);
+
+  transition: transform var(--wp-dur) var(--wp-ease-spring), box-shadow var(--wp-dur) var(--wp-ease-out),
+    border-color var(--wp-dur-fast) var(--wp-ease-out), background-color var(--wp-dur-fast) var(--wp-ease-out);
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--wp-shadow-md);
+  }
+
+  &:active {
+    transform: translateY(0) scale(0.985);
+  }
 `;
 
 const StatHeader = styled.div`
@@ -84,6 +98,8 @@ const StatLabel = styled.div`
 
 const FiltersBar = styled.div`
   background: var(--wp-surface);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
   border-radius: var(--wp-radius-lg);
   padding: 12px 14px;
   margin-bottom: 12px;
@@ -217,6 +233,8 @@ const ClearFiltersButton = styled.button`
 
 const TasksTable = styled.div`
   background: var(--wp-surface);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
   border-radius: var(--wp-radius-lg);
   border: 1px solid var(--wp-border);
   overflow: hidden;
@@ -374,7 +392,10 @@ const ModalOverlay = styled.div`
 `;
 
 const ModalContent = styled.div`
-  background: var(--wp-surface);
+  background: var(--wp-surface-elevated);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
+  animation: wp-pop-in 420ms var(--wp-ease-spring) both;
   border-radius: var(--wp-radius-lg);
   padding: 24px;
   max-width: ${props => props.large ? '700px' : '500px'};

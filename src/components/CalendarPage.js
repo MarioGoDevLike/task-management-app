@@ -23,7 +23,7 @@ import { CalendarGridSkeleton, ItemListSkeleton } from './AppLoader';
 
 const Container = styled.div`
   min-height: 100%;
-  background: var(--wp-bg);
+  background: transparent;
   padding: 20px 20px 32px;
 
   @media (max-width: 768px) {
@@ -37,6 +37,8 @@ const TopBar = styled.div`
   align-items: center;
   margin-bottom: 12px;
   background: var(--wp-surface);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
   border: 1px solid var(--wp-border);
   border-radius: var(--wp-radius-lg);
   padding: 12px 16px;
@@ -169,6 +171,8 @@ const Layout = styled.div`
 
 const SidePanel = styled.aside`
   background: var(--wp-surface);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
   border: 1px solid var(--wp-border);
   border-radius: var(--wp-radius-lg);
   padding: 12px;
@@ -287,6 +291,8 @@ const UpcomingItem = styled.button`
 
 const CalendarShell = styled.section`
   background: var(--wp-surface);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
   border: 1px solid var(--wp-border);
   border-radius: var(--wp-radius-lg);
   padding: 10px;
@@ -367,6 +373,9 @@ const Modal = styled.div`
   position: fixed;
   inset: 0;
   background: var(--wp-overlay);
+  backdrop-filter: var(--wp-overlay-blur);
+  -webkit-backdrop-filter: var(--wp-overlay-blur);
+  animation: wp-fade-in 220ms var(--wp-ease-out) both;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -377,7 +386,10 @@ const ModalContent = styled.div`
   width: min(700px, 94vw);
   max-height: 90vh;
   overflow-y: auto;
-  background: var(--wp-surface);
+  background: var(--wp-surface-elevated);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
+  animation: wp-pop-in 420ms var(--wp-ease-spring) both;
   border-radius: var(--wp-radius-lg);
   border: 1px solid var(--wp-border);
   box-shadow: var(--wp-shadow-xl);

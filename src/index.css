@@ -1,90 +1,116 @@
 /*
- * WorkPilot design tokens.
- * Cool graphite neutrals, one engineering-blue accent, a dark sidebar in both
- * themes. Every component reads these variables, so this file is the theme.
+ * WorkPilot design tokens — glass edition.
+ * Surfaces are translucent frosted panes floating over a slow aurora field
+ * (see .wp-aurora below). Every component reads these variables, so this file
+ * is the theme. Components that are a "pane" add
+ *   backdrop-filter: var(--wp-glass-blur);
+ * nested fills stay blur-free and just tint.
  */
 :root,
 [data-theme='light'] {
   color-scheme: light;
 
-  /* Base */
-  --wp-bg: #f4f5f7;
-  --wp-bg-subtle: #f9fafb;
-  --wp-surface: #ffffff;
-  --wp-surface-2: #f1f3f5;
-  --wp-surface-3: #e8ebef;
-  --wp-surface-elevated: #ffffff;
+  /* Base: the opaque canvas under the aurora */
+  --wp-bg: #eef1f8;
+  --wp-bg-subtle: rgba(255, 255, 255, 0.4);
+  --wp-surface: rgba(255, 255, 255, 0.58);
+  --wp-surface-2: rgba(246, 248, 252, 0.6);
+  --wp-surface-3: rgba(226, 231, 240, 0.66);
+  --wp-surface-elevated: rgba(255, 255, 255, 0.82);
 
   /* Borders */
-  --wp-border: #dfe3e8;
-  --wp-border-strong: #c7cdd5;
-  --wp-border-subtle: #eceff2;
+  --wp-border: rgba(30, 41, 70, 0.11);
+  --wp-border-strong: rgba(30, 41, 70, 0.2);
+  --wp-border-subtle: rgba(30, 41, 70, 0.065);
 
   /* Text */
-  --wp-text: #111418;
-  --wp-text-muted: #4a5361;
-  --wp-text-subtle: #6b7482;
-  --wp-text-disabled: #9aa2ae;
+  --wp-text: #0f1320;
+  --wp-text-muted: #414b5e;
+  --wp-text-subtle: #5f6a7d;
+  --wp-text-disabled: #98a1b0;
   --wp-on-primary: #ffffff;
 
   /* Brand */
-  --wp-primary: #1f5fd6;
-  --wp-primary-hover: #184db1;
-  --wp-primary-muted: #edf3fd;
-  --wp-primary-border: #c2d5f5;
+  --wp-primary: #2459e0;
+  --wp-primary-hover: #1c48bb;
+  --wp-primary-muted: rgba(36, 89, 224, 0.1);
+  --wp-primary-border: rgba(36, 89, 224, 0.3);
+  --wp-primary-glow: rgba(36, 89, 224, 0.35);
 
   /* Semantic */
-  --wp-success: #12804a;
-  --wp-success-bg: #ebf7f0;
-  --wp-success-border: #b6e2c8;
-  --wp-warning: #b45309;
-  --wp-warning-bg: #fdf5e6;
-  --wp-warning-border: #f3d79c;
-  --wp-error: #c62828;
-  --wp-error-bg: #fdeeee;
-  --wp-error-border: #f3c2c2;
-  --wp-info: #1f5fd6;
-  --wp-info-bg: #edf3fd;
-  --wp-info-border: #c2d5f5;
+  --wp-success: #0f7a46;
+  --wp-success-bg: rgba(18, 128, 74, 0.1);
+  --wp-success-border: rgba(18, 128, 74, 0.28);
+  --wp-warning: #a84d06;
+  --wp-warning-bg: rgba(214, 120, 18, 0.11);
+  --wp-warning-border: rgba(214, 120, 18, 0.3);
+  --wp-error: #c02525;
+  --wp-error-bg: rgba(198, 40, 40, 0.09);
+  --wp-error-border: rgba(198, 40, 40, 0.26);
+  --wp-info: #2459e0;
+  --wp-info-bg: rgba(36, 89, 224, 0.1);
+  --wp-info-border: rgba(36, 89, 224, 0.28);
 
   /* Interactive */
-  --wp-hover: rgba(17, 20, 24, 0.04);
-  --wp-active: rgba(17, 20, 24, 0.07);
-  --wp-disabled-bg: #f1f3f5;
-  --wp-disabled-text: #9aa2ae;
-  --wp-focus-ring: rgba(31, 95, 214, 0.25);
+  --wp-hover: rgba(30, 41, 70, 0.05);
+  --wp-active: rgba(30, 41, 70, 0.09);
+  --wp-disabled-bg: rgba(226, 231, 240, 0.6);
+  --wp-disabled-text: #98a1b0;
+  --wp-focus-ring: rgba(36, 89, 224, 0.28);
 
-  /* Chrome: graphite sidebar in both themes */
-  --wp-sidebar-bg: #15181d;
-  --wp-sidebar-border: #232830;
-  --wp-sidebar-text: #aab2bf;
-  --wp-sidebar-text-strong: #f1f3f6;
-  --wp-sidebar-hover: rgba(255, 255, 255, 0.06);
-  --wp-sidebar-active: rgba(76, 141, 255, 0.16);
-  --wp-sidebar-accent: #6aa1ff;
-  --wp-header-bg: #ffffff;
-  --wp-overlay: rgba(10, 12, 16, 0.5);
-  --wp-shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06);
-  --wp-shadow-md: 0 4px 12px rgba(16, 24, 40, 0.08);
-  --wp-shadow-lg: 0 12px 28px rgba(16, 24, 40, 0.12);
-  --wp-shadow-xl: 0 24px 48px rgba(16, 24, 40, 0.16);
+  /* Chrome: smoked-glass sidebar in both themes */
+  --wp-sidebar-bg: rgba(14, 18, 30, 0.72);
+  --wp-sidebar-border: rgba(255, 255, 255, 0.08);
+  --wp-sidebar-text: #b1b9c7;
+  --wp-sidebar-text-strong: #f3f5f9;
+  --wp-sidebar-hover: rgba(255, 255, 255, 0.07);
+  --wp-sidebar-active: rgba(106, 161, 255, 0.18);
+  --wp-sidebar-accent: #7aabff;
+  --wp-header-bg: rgba(255, 255, 255, 0.5);
+  --wp-overlay: rgba(14, 20, 38, 0.32);
+
+  /* Glass material */
+  --wp-glass-blur: blur(22px) saturate(180%);
+  --wp-overlay-blur: blur(6px) saturate(120%);
+  --wp-glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.75), inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+
+  /* Shadows carry the glass top-edge highlight, so every card gets it */
+  --wp-shadow-sm: var(--wp-glass-edge), 0 1px 2px rgba(20, 30, 60, 0.06);
+  --wp-shadow-md: var(--wp-glass-edge), 0 6px 18px -6px rgba(20, 30, 60, 0.14);
+  --wp-shadow-lg: var(--wp-glass-edge), 0 18px 40px -12px rgba(20, 30, 60, 0.22);
+  --wp-shadow-xl: var(--wp-glass-edge), 0 32px 64px -16px rgba(20, 30, 60, 0.3);
 
   /* Inputs */
-  --wp-input-bg: #ffffff;
-  --wp-input-border: #cfd5dc;
-  --wp-input-placeholder: #9aa2ae;
+  --wp-input-bg: rgba(255, 255, 255, 0.66);
+  --wp-input-border: rgba(30, 41, 70, 0.16);
+  --wp-input-placeholder: #8c96a6;
 
   /* Loading skeleton bones */
-  --wp-skeleton: #e2e6eb;
+  --wp-skeleton: rgba(30, 41, 70, 0.08);
 
   /* Scrollbar */
-  --wp-scrollbar: #c7cdd5;
-  --wp-scrollbar-hover: #9aa2ae;
+  --wp-scrollbar: rgba(30, 41, 70, 0.2);
+  --wp-scrollbar-hover: rgba(30, 41, 70, 0.35);
+
+  /* Aurora field */
+  --wp-aurora-1: rgba(99, 132, 255, 0.55);
+  --wp-aurora-2: rgba(178, 120, 255, 0.42);
+  --wp-aurora-3: rgba(56, 214, 220, 0.4);
+  --wp-aurora-4: rgba(255, 150, 190, 0.32);
+  --wp-spotlight: rgba(255, 255, 255, 0.55);
+
+  /* Motion */
+  --wp-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --wp-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --wp-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --wp-dur-fast: 140ms;
+  --wp-dur: 240ms;
+  --wp-dur-slow: 480ms;
 
   /* Shape & type */
-  --wp-radius-sm: 4px;
-  --wp-radius: 6px;
-  --wp-radius-lg: 8px;
+  --wp-radius-sm: 6px;
+  --wp-radius: 9px;
+  --wp-radius-lg: 14px;
   --wp-font-sans: 'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto,
     'Helvetica Neue', Arial, sans-serif;
   --wp-font-mono: 'Cascadia Mono', 'JetBrains Mono', Consolas, 'SF Mono', Menlo, monospace;
@@ -94,73 +120,84 @@
   color-scheme: dark;
 
   /* Base */
-  --wp-bg: #0e1014;
-  --wp-bg-subtle: #0b0d10;
-  --wp-surface: #15181d;
-  --wp-surface-2: #1b1f25;
-  --wp-surface-3: #232830;
-  --wp-surface-elevated: #1b1f25;
+  --wp-bg: #070a12;
+  --wp-bg-subtle: rgba(10, 13, 22, 0.4);
+  --wp-surface: rgba(22, 27, 40, 0.55);
+  --wp-surface-2: rgba(32, 38, 54, 0.55);
+  --wp-surface-3: rgba(44, 51, 70, 0.6);
+  --wp-surface-elevated: rgba(24, 29, 43, 0.86);
 
   /* Borders */
-  --wp-border: #2a3038;
-  --wp-border-strong: #3a414c;
-  --wp-border-subtle: #1f242b;
+  --wp-border: rgba(255, 255, 255, 0.09);
+  --wp-border-strong: rgba(255, 255, 255, 0.17);
+  --wp-border-subtle: rgba(255, 255, 255, 0.055);
 
   /* Text */
-  --wp-text: #e8ebef;
-  --wp-text-muted: #a3abb7;
-  --wp-text-subtle: #737c89;
-  --wp-text-disabled: #535b67;
+  --wp-text: #eaedf4;
+  --wp-text-muted: #a7afbe;
+  --wp-text-subtle: #7a8394;
+  --wp-text-disabled: #555d6c;
   --wp-on-primary: #ffffff;
 
   /* Brand */
-  --wp-primary: #4c8dff;
-  --wp-primary-hover: #6aa1ff;
-  --wp-primary-muted: rgba(76, 141, 255, 0.14);
-  --wp-primary-border: rgba(76, 141, 255, 0.38);
+  --wp-primary: #5b8fff;
+  --wp-primary-hover: #7aa6ff;
+  --wp-primary-muted: rgba(91, 143, 255, 0.16);
+  --wp-primary-border: rgba(91, 143, 255, 0.4);
+  --wp-primary-glow: rgba(91, 143, 255, 0.45);
 
   /* Semantic */
-  --wp-success: #4cc38a;
-  --wp-success-bg: rgba(76, 195, 138, 0.12);
-  --wp-success-border: rgba(76, 195, 138, 0.3);
-  --wp-warning: #f0b44c;
-  --wp-warning-bg: rgba(240, 180, 76, 0.12);
-  --wp-warning-border: rgba(240, 180, 76, 0.3);
-  --wp-error: #f07272;
-  --wp-error-bg: rgba(240, 114, 114, 0.12);
-  --wp-error-border: rgba(240, 114, 114, 0.3);
-  --wp-info: #6aa1ff;
-  --wp-info-bg: rgba(76, 141, 255, 0.12);
-  --wp-info-border: rgba(76, 141, 255, 0.3);
+  --wp-success: #52cc92;
+  --wp-success-bg: rgba(82, 204, 146, 0.13);
+  --wp-success-border: rgba(82, 204, 146, 0.32);
+  --wp-warning: #f2b955;
+  --wp-warning-bg: rgba(242, 185, 85, 0.13);
+  --wp-warning-border: rgba(242, 185, 85, 0.32);
+  --wp-error: #f47b7b;
+  --wp-error-bg: rgba(244, 123, 123, 0.13);
+  --wp-error-border: rgba(244, 123, 123, 0.32);
+  --wp-info: #7aa6ff;
+  --wp-info-bg: rgba(91, 143, 255, 0.13);
+  --wp-info-border: rgba(91, 143, 255, 0.32);
 
   /* Interactive */
-  --wp-hover: rgba(255, 255, 255, 0.05);
-  --wp-active: rgba(255, 255, 255, 0.08);
-  --wp-disabled-bg: #1b1f25;
-  --wp-disabled-text: #535b67;
-  --wp-focus-ring: rgba(76, 141, 255, 0.35);
+  --wp-hover: rgba(255, 255, 255, 0.06);
+  --wp-active: rgba(255, 255, 255, 0.1);
+  --wp-disabled-bg: rgba(32, 38, 54, 0.55);
+  --wp-disabled-text: #555d6c;
+  --wp-focus-ring: rgba(91, 143, 255, 0.4);
 
   /* Chrome */
-  --wp-sidebar-bg: #0b0d10;
-  --wp-sidebar-border: #1f242b;
-  --wp-header-bg: #15181d;
-  --wp-overlay: rgba(0, 0, 0, 0.62);
-  --wp-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --wp-shadow-md: 0 4px 14px rgba(0, 0, 0, 0.4);
-  --wp-shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.5);
-  --wp-shadow-xl: 0 24px 56px rgba(0, 0, 0, 0.6);
+  --wp-sidebar-bg: rgba(8, 11, 20, 0.6);
+  --wp-sidebar-border: rgba(255, 255, 255, 0.07);
+  --wp-header-bg: rgba(14, 18, 28, 0.45);
+  --wp-overlay: rgba(2, 4, 10, 0.55);
+
+  /* Glass material */
+  --wp-glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+  --wp-shadow-sm: var(--wp-glass-edge), 0 1px 2px rgba(0, 0, 0, 0.4);
+  --wp-shadow-md: var(--wp-glass-edge), 0 8px 22px -8px rgba(0, 0, 0, 0.55);
+  --wp-shadow-lg: var(--wp-glass-edge), 0 20px 44px -12px rgba(0, 0, 0, 0.65);
+  --wp-shadow-xl: var(--wp-glass-edge), 0 36px 72px -16px rgba(0, 0, 0, 0.75);
 
   /* Inputs */
-  --wp-input-bg: #111418;
-  --wp-input-border: #313844;
-  --wp-input-placeholder: #5d6672;
+  --wp-input-bg: rgba(6, 9, 16, 0.42);
+  --wp-input-border: rgba(255, 255, 255, 0.12);
+  --wp-input-placeholder: #5f6878;
 
   /* Loading skeleton bones */
-  --wp-skeleton: #262c35;
+  --wp-skeleton: rgba(255, 255, 255, 0.07);
 
   /* Scrollbar */
-  --wp-scrollbar: #3a414c;
-  --wp-scrollbar-hover: #535b67;
+  --wp-scrollbar: rgba(255, 255, 255, 0.16);
+  --wp-scrollbar-hover: rgba(255, 255, 255, 0.28);
+
+  /* Aurora field */
+  --wp-aurora-1: rgba(62, 98, 255, 0.42);
+  --wp-aurora-2: rgba(140, 72, 255, 0.36);
+  --wp-aurora-3: rgba(20, 184, 196, 0.3);
+  --wp-aurora-4: rgba(236, 72, 153, 0.22);
+  --wp-spotlight: rgba(120, 160, 255, 0.16);
 }
 
 *,
@@ -183,6 +220,13 @@ body {
   color: var(--wp-text);
   min-height: 100vh;
   font-variant-numeric: tabular-nums;
+  transition: background-color var(--wp-dur-slow) var(--wp-ease-in-out),
+    color var(--wp-dur) var(--wp-ease-in-out);
+}
+
+#root {
+  position: relative;
+  z-index: 1;
 }
 
 button,
@@ -213,6 +257,184 @@ code {
   background: var(--wp-primary-muted);
   color: var(--wp-text);
 }
+
+/* Tactile press on every button: a short scale-down, released with a spring. */
+/* :where() keeps these at zero specificity, so any component-defined
+ * transition or transform still wins. */
+:where(button:not(:disabled)) {
+  transition-property: background-color, border-color, color, box-shadow, opacity, transform;
+  transition-duration: var(--wp-dur-fast), var(--wp-dur-fast), var(--wp-dur-fast), var(--wp-dur),
+    var(--wp-dur-fast), var(--wp-dur);
+  transition-timing-function: var(--wp-ease-out), var(--wp-ease-out), var(--wp-ease-out),
+    var(--wp-ease-out), var(--wp-ease-out), var(--wp-ease-spring);
+}
+
+:where(button:not(:disabled):active) {
+  transform: scale(0.965);
+  transition-duration: 60ms;
+}
+
+:where(input, select, textarea) {
+  transition: border-color var(--wp-dur-fast) var(--wp-ease-out),
+    box-shadow var(--wp-dur) var(--wp-ease-out), background-color var(--wp-dur) var(--wp-ease-out);
+}
+
+/* ─── Aurora field ────────────────────────────────────────────────────────
+ * Four large soft blobs drift on long, out-of-phase loops; only transform is
+ * animated so the compositor does all the work. A cursor-following spotlight
+ * (--wp-mx / --wp-my, set by AuroraBackground) and a fine grain sit on top.
+ */
+/* z-index -1 inside #root's stacking context: below every piece of in-flow
+ * content (a 0 here would paint over all non-positioned elements), yet still
+ * above the body background. */
+.wp-aurora {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--wp-bg);
+  transition: background-color var(--wp-dur-slow) var(--wp-ease-in-out);
+}
+
+.wp-aurora__blob {
+  position: absolute;
+  width: 62vmax;
+  height: 62vmax;
+  border-radius: 50%;
+  will-change: transform;
+}
+
+.wp-aurora__blob:nth-child(1) {
+  top: -24vmax;
+  left: -14vmax;
+  background: radial-gradient(closest-side, var(--wp-aurora-1), transparent);
+  animation: wp-drift-a 38s var(--wp-ease-in-out) infinite alternate;
+}
+
+.wp-aurora__blob:nth-child(2) {
+  top: -10vmax;
+  right: -22vmax;
+  background: radial-gradient(closest-side, var(--wp-aurora-2), transparent);
+  animation: wp-drift-b 46s var(--wp-ease-in-out) infinite alternate;
+}
+
+.wp-aurora__blob:nth-child(3) {
+  bottom: -30vmax;
+  left: 12vmax;
+  background: radial-gradient(closest-side, var(--wp-aurora-3), transparent);
+  animation: wp-drift-c 52s var(--wp-ease-in-out) infinite alternate;
+}
+
+.wp-aurora__blob:nth-child(4) {
+  bottom: -18vmax;
+  right: -8vmax;
+  width: 44vmax;
+  height: 44vmax;
+  background: radial-gradient(closest-side, var(--wp-aurora-4), transparent);
+  animation: wp-drift-d 41s var(--wp-ease-in-out) infinite alternate;
+}
+
+.wp-aurora__spotlight {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    560px circle at var(--wp-mx, 50%) var(--wp-my, 30%),
+    var(--wp-spotlight),
+    transparent 70%
+  );
+}
+
+.wp-aurora__grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+@keyframes wp-drift-a {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(14vmax, 8vmax, 0) scale(1.12); }
+  100% { transform: translate3d(6vmax, 16vmax, 0) scale(0.94); }
+}
+
+@keyframes wp-drift-b {
+  0% { transform: translate3d(0, 0, 0) scale(1.05); }
+  50% { transform: translate3d(-16vmax, 12vmax, 0) scale(0.92); }
+  100% { transform: translate3d(-6vmax, 22vmax, 0) scale(1.1); }
+}
+
+@keyframes wp-drift-c {
+  0% { transform: translate3d(0, 0, 0) scale(0.95); }
+  50% { transform: translate3d(18vmax, -10vmax, 0) scale(1.1); }
+  100% { transform: translate3d(-8vmax, -16vmax, 0) scale(1); }
+}
+
+@keyframes wp-drift-d {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(-20vmax, -14vmax, 0) scale(1.25); }
+}
+
+/* ─── Motion vocabulary ─────────────────────────────────────────────────── */
+@keyframes wp-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes wp-pop-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.965); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes wp-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes wp-drop-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes wp-drop-up {
+  from { opacity: 0; transform: translateY(6px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes wp-indicator {
+  from { opacity: 0; transform: scaleY(0.2); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes wp-slide-in-right {
+  from { opacity: 0.4; transform: translateX(48px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Route transition: the page fades in, then its sections cascade up.
+ * Only opacity/transform animate and fill-mode is "backwards", so once the
+ * cascade settles nothing is left transformed (fixed/sticky children and
+ * drag-and-drop keep working). */
+.wp-page {
+  height: 100%;
+}
+
+/* Zero specificity: a component's own animation always wins. */
+:where(.wp-page) {
+  animation: wp-fade-in var(--wp-dur) var(--wp-ease-out) backwards;
+}
+
+:where(.wp-page > * > *) {
+  animation: wp-rise 560ms var(--wp-ease-out) backwards;
+}
+
+:where(.wp-page > * > *:nth-child(1)) { animation-delay: 20ms; }
+:where(.wp-page > * > *:nth-child(2)) { animation-delay: 70ms; }
+:where(.wp-page > * > *:nth-child(3)) { animation-delay: 120ms; }
+:where(.wp-page > * > *:nth-child(4)) { animation-delay: 170ms; }
+:where(.wp-page > * > *:nth-child(5)) { animation-delay: 220ms; }
+:where(.wp-page > * > *:nth-child(6)) { animation-delay: 270ms; }
+:where(.wp-page > * > *:nth-child(n + 7)) { animation-delay: 320ms; }
 
 /* Scrollbars */
 * {
@@ -260,5 +482,9 @@ code {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .wp-aurora__blob {
+    animation: none !important;
   }
 }

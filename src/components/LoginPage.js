@@ -10,7 +10,7 @@ const Container = styled.div`
   min-height: 100vh;
   display: grid;
   grid-template-columns: minmax(380px, 1fr) minmax(420px, 560px);
-  background: var(--wp-bg);
+  background: transparent;
 
   @media (max-width: 900px) {
     grid-template-columns: 1fr;
@@ -24,7 +24,10 @@ const BrandPanel = styled.aside`
   justify-content: space-between;
   padding: 40px 48px;
   overflow: hidden;
-  background-color: #15181d;
+  background-color: rgba(10, 14, 26, 0.62);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
   /* Blueprint grid: fine 16px lines with a stronger 80px major grid. */
   background-image:
     linear-gradient(rgba(106, 161, 255, 0.09) 1px, transparent 1px),
@@ -33,6 +36,35 @@ const BrandPanel = styled.aside`
     linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
   background-size: 80px 80px, 80px 80px, 16px 16px, 16px 16px;
   color: #aab2bf;
+
+  /* The blueprint grid drifts slowly. */
+  animation: wp-grid-drift 60s linear infinite;
+
+  @keyframes wp-grid-drift {
+    to {
+      background-position: 80px 80px, 80px 80px, 16px 16px, 16px 16px;
+    }
+  }
+
+  > * {
+    animation: wp-rise 700ms var(--wp-ease-out) backwards;
+  }
+
+  > *:nth-child(2) {
+    animation-delay: 120ms;
+  }
+
+  > *:nth-child(3) {
+    animation-delay: 240ms;
+  }
+
+  li {
+    animation: wp-rise 600ms var(--wp-ease-out) backwards;
+  }
+
+  li:nth-child(1) { animation-delay: 300ms; }
+  li:nth-child(2) { animation-delay: 380ms; }
+  li:nth-child(3) { animation-delay: 460ms; }
 
   @media (max-width: 900px) {
     display: none;
@@ -81,8 +113,9 @@ const BrandPanel = styled.aside`
       content: '';
       width: 6px;
       height: 6px;
-      border-radius: 1px;
+      border-radius: 50%;
       background: #6aa1ff;
+      box-shadow: 0 0 10px #6aa1ff;
     }
   }
 
@@ -95,8 +128,9 @@ const BrandPanel = styled.aside`
 const LogoMark = styled.div`
   width: 32px;
   height: 32px;
-  border-radius: 6px;
-  background: var(--wp-primary);
+  border-radius: 9px;
+  background: linear-gradient(135deg, #6f9bff 0%, #4a6cf7 45%, #8b5cf6 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 8px 20px -6px rgba(91, 120, 255, 0.7);
   color: #fff;
   display: grid;
   place-items: center;
@@ -112,11 +146,13 @@ const FormPanel = styled.main`
   justify-content: center;
   padding: 48px 32px;
   background: var(--wp-surface);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
   border-left: 1px solid var(--wp-border);
 
   @media (max-width: 900px) {
     border-left: none;
-    background: var(--wp-bg);
+    background: transparent;
     padding: 32px 20px;
   }
 `;
@@ -128,6 +164,7 @@ const TopBar = styled.div`
 `;
 
 const FormInner = styled.div`
+  animation: wp-pop-in 600ms var(--wp-ease-spring) 80ms backwards;
   width: 100%;
   max-width: 360px;
 

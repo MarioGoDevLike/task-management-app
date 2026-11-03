@@ -8,8 +8,10 @@ import {
   Layers,
   FileText,
   Loader2,
+  FolderKanban,
 } from 'lucide-react';
 import TaskImageAttachZone from './TaskImageAttachZone';
+import { selectFieldCss, CHEVRON_SVG } from '../design-system/themeColors';
 
 const spin = keyframes`
   to { transform: rotate(360deg); }
@@ -23,6 +25,9 @@ const Overlay = styled.div`
   position: fixed;
   inset: 0;
   background: var(--wp-overlay);
+  backdrop-filter: var(--wp-overlay-blur);
+  -webkit-backdrop-filter: var(--wp-overlay-blur);
+  animation: wp-fade-in 220ms var(--wp-ease-out) both;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -36,7 +41,10 @@ const Overlay = styled.div`
 `;
 
 const Dialog = styled.div`
-  background: var(--wp-surface);
+  background: var(--wp-surface-elevated);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
+  animation: wp-pop-in 420ms var(--wp-ease-spring) both;
   border: 1px solid var(--wp-border);
   border-radius: var(--wp-radius-lg);
   width: 100%;
@@ -346,6 +354,25 @@ const Chip = styled.button`
   }
 `;
 
+const ProjectSelect = styled.select`
+  width: 100%;
+  height: 38px;
+  padding: 0 32px 0 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  appearance: none;
+  cursor: pointer;
+  background-image: ${CHEVRON_SVG};
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  ${selectFieldCss}
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+`;
+
 const DateInput = styled.input`
   width: 100%;
   box-sizing: border-box;
@@ -440,6 +467,9 @@ const SavingOverlay = styled.div`
 
 const SavingCard = styled.div`
   background: var(--wp-surface-elevated);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
+  animation: wp-pop-in 420ms var(--wp-ease-spring) both;
   border: 1px solid var(--wp-border);
   border-radius: var(--wp-radius-lg);
   padding: 20px 28px;
@@ -494,6 +524,10 @@ export default function TaskFormModal({
   quillRef,
   quillModules,
   quillFormats,
+  projects,
+  projectId,
+  onProjectChange,
+  projectsLoading = false,
   attachments = [],
   onAttachmentsChange,
   onAttachFiles,
@@ -537,7 +571,7 @@ export default function TaskFormModal({
         <DialogHeader>
           <HeaderText>
             <h2 id={titleId}>{isCreate ? 'New task' : 'Edit task'}</h2>
-            <p>{isCreate ? 'Add a task to the current project' : 'Update task details and planning'}</p>
+            <p>{isCreate ? 'Add a task to one of your projects' : 'Update task details and planning'}</p>
           </HeaderText>
           <IconClose type="button" onClick={onClose} disabled={isSubmitting} aria-label="Close">
             <X size={16} />
@@ -632,6 +666,37 @@ export default function TaskFormModal({
                   Planning
                 </SectionLabel>
 
+                {projects && (
+                  <Field>
+                    <FieldLabel htmlFor="task-project">
+                      <FolderKanban size={12} style={{ display: 'inline', marginRight: 4, verticalAlign: -2 }} />
+                      Project<span className="required">*</span>
+                    </FieldLabel>
+                    <ProjectSelect
+                      id="task-project"
+                      value={projectId || ''}
+                      onChange={(e) => onProjectChange(e.target.value)}
+                      disabled={isSubmitting || projectsLoading || projects.length === 0}
+                      required
+                    >
+                      {projectsLoading ? (
+                        <option value="">Loading projects…</option>
+                      ) : projects.length === 0 ? (
+                        <option value="">No projects yet</option>
+                      ) : (
+                        projects.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name}
+                          </option>
+                        ))
+                      )}
+                    </ProjectSelect>
+                    {!projectsLoading && projects.length === 0 && (
+                      <FieldHint>Create a project first from the Projects page.</FieldHint>
+                    )}
+                  </Field>
+                )}
+
                 <Field>
                   <FieldLabel>Priority</FieldLabel>
                   <ChipGroup role="group" aria-label="Priority">
@@ -705,7 +770,7 @@ export default function TaskFormModal({
           <BtnPrimary
             type="submit"
             form="task-form-modal"
-            disabled={isSubmitting || !title.trim()}
+            disabled={isSubmitting || !title.trim() || (projects && !projectId)}
           >
             {isSubmitting ? (
               <>

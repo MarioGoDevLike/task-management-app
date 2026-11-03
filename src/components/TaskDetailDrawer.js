@@ -75,6 +75,9 @@ const Overlay = styled.div`
   inset: 0;
   z-index: 900;
   background: var(--wp-overlay);
+  backdrop-filter: var(--wp-overlay-blur);
+  -webkit-backdrop-filter: var(--wp-overlay-blur);
+  animation: wp-fade-in 220ms var(--wp-ease-out) both;
 `;
 
 const Panel = styled.aside`
@@ -86,7 +89,10 @@ const Panel = styled.aside`
   width: min(560px, 100vw);
   display: flex;
   flex-direction: column;
-  background: var(--wp-surface);
+  background: var(--wp-surface-elevated);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
+  animation: wp-slide-in-right 380ms var(--wp-ease-out) both;
   border-left: 1px solid var(--wp-border);
   box-shadow: var(--wp-shadow-xl);
 
@@ -463,6 +469,10 @@ const MentionMenu = styled.ul`
   padding: 4px;
   list-style: none;
   background: var(--wp-surface-elevated);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
+  animation: wp-drop-in 200ms var(--wp-ease-out) both;
+  transform-origin: top center;
   border: 1px solid var(--wp-border);
   border-radius: var(--wp-radius-lg);
   box-shadow: var(--wp-shadow-lg);

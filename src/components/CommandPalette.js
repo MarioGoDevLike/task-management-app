@@ -22,6 +22,9 @@ const Overlay = styled.div`
   position: fixed;
   inset: 0;
   background: var(--wp-overlay);
+  backdrop-filter: var(--wp-overlay-blur);
+  -webkit-backdrop-filter: var(--wp-overlay-blur);
+  animation: wp-fade-in 220ms var(--wp-ease-out) both;
   z-index: 9998;
   display: flex;
   align-items: flex-start;
@@ -32,7 +35,10 @@ const Overlay = styled.div`
 const Palette = styled.div`
   width: 100%;
   max-width: 560px;
-  background: var(--wp-surface);
+  background: var(--wp-surface-elevated);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
+  animation: wp-pop-in 420ms var(--wp-ease-spring) both;
   border: 1px solid var(--wp-border);
   border-radius: var(--wp-radius-lg);
   box-shadow: var(--wp-shadow-lg);

@@ -29,7 +29,7 @@ import { adminAPI, teamsAPI, kanbanAPI, DEFAULT_KANBAN_COLUMNS, normalizeKanbanC
 
 const PageWrapper = styled.div`
   min-height: 100%;
-  background: var(--wp-bg);
+  background: transparent;
   padding: 16px 20px 32px;
 
   @media (max-width: 768px) {
@@ -62,6 +62,8 @@ const Sidebar = styled.nav`
   position: sticky;
   top: 0;
   background: var(--wp-surface);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
   border: 1px solid var(--wp-border);
   border-radius: var(--wp-radius-lg);
   padding: 8px;
@@ -150,7 +152,11 @@ const SearchResults = styled.div`
   display: ${({ visible }) => (visible ? 'flex' : 'none')};
   flex-direction: column;
   gap: 8px;
-  background: var(--wp-surface);
+  background: var(--wp-surface-elevated);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
+  animation: wp-drop-in 200ms var(--wp-ease-out) both;
+  transform-origin: top center;
   border-radius: var(--wp-radius-lg);
   border: 1px solid var(--wp-border);
   padding: 12px;
@@ -211,12 +217,26 @@ const ComingSoonTag = styled.span`
 
 const SummaryCard = styled.div`
   background: var(--wp-surface);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
   border-radius: var(--wp-radius-lg);
   padding: 14px 16px;
   border: 1px solid var(--wp-border);
   display: flex;
   align-items: center;
   gap: 12px;
+
+  transition: transform var(--wp-dur) var(--wp-ease-spring), box-shadow var(--wp-dur) var(--wp-ease-out),
+    border-color var(--wp-dur-fast) var(--wp-ease-out), background-color var(--wp-dur-fast) var(--wp-ease-out);
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--wp-shadow-md);
+  }
+
+  &:active {
+    transform: translateY(0) scale(0.985);
+  }
 `;
 
 const CardIcon = styled.div`
@@ -251,6 +271,8 @@ const CardStat = styled.div`
 
 const UsersSection = styled.section`
   background: var(--wp-surface);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
   border-radius: var(--wp-radius-lg);
   border: 1px solid var(--wp-border);
   padding: 20px;
@@ -439,6 +461,8 @@ const FilterEmptyState = styled.div`
 const RestrictedState = styled.div`
   padding: 64px 32px;
   background: var(--wp-surface);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
   border-radius: var(--wp-radius-lg);
   border: 1px solid var(--wp-border);
   box-shadow: 0 24px 48px rgba(15, 23, 42, 0.05);
@@ -466,6 +490,8 @@ const RestrictedState = styled.div`
 
 const PlaceholderCard = styled.div`
   background: var(--wp-surface);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
   border-radius: var(--wp-radius-lg);
   border: 1px dashed var(--wp-primary-border);
   padding: 48px 32px;
@@ -536,6 +562,9 @@ const ModalOverlay = styled.div`
   right: 0;
   bottom: 0;
   background: var(--wp-overlay);
+  backdrop-filter: var(--wp-overlay-blur);
+  -webkit-backdrop-filter: var(--wp-overlay-blur);
+  animation: wp-fade-in 220ms var(--wp-ease-out) both;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -544,7 +573,10 @@ const ModalOverlay = styled.div`
 `;
 
 const ModalContent = styled.div`
-  background: var(--wp-surface);
+  background: var(--wp-surface-elevated);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
+  animation: wp-pop-in 420ms var(--wp-ease-spring) both;
   border-radius: var(--wp-radius-lg);
   padding: 32px;
   max-width: 520px;
@@ -758,6 +790,9 @@ const ConfirmModal = styled.div`
   right: 0;
   bottom: 0;
   background: var(--wp-overlay);
+  backdrop-filter: var(--wp-overlay-blur);
+  -webkit-backdrop-filter: var(--wp-overlay-blur);
+  animation: wp-fade-in 220ms var(--wp-ease-out) both;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -766,14 +801,16 @@ const ConfirmModal = styled.div`
 `;
 
 const ConfirmModalContent = styled.div`
-  background: var(--wp-surface);
+  background: var(--wp-surface-elevated);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
+  animation: wp-pop-in 420ms var(--wp-ease-spring) both;
   border-radius: var(--wp-radius-lg);
   padding: 32px;
   max-width: 480px;
   width: 100%;
   box-shadow: var(--wp-shadow-xl);
   position: relative;
-  animation: slideIn 0.2s ease-out;
   
   @keyframes slideIn {
     from {

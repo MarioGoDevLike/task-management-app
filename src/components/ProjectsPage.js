@@ -178,6 +178,8 @@ const COLUMNS = 'minmax(260px, 1fr) 200px 70px 80px 70px 120px 120px';
 
 const Table = styled.div`
   background: var(--wp-surface);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
   border: 1px solid var(--wp-border);
   border-radius: var(--wp-radius-lg);
   overflow-x: auto;
@@ -354,12 +356,18 @@ const Overlay = styled.div`
   justify-content: center;
   padding: 12vh 16px 16px;
   background: var(--wp-overlay);
+  backdrop-filter: var(--wp-overlay-blur);
+  -webkit-backdrop-filter: var(--wp-overlay-blur);
+  animation: wp-fade-in 220ms var(--wp-ease-out) both;
 `;
 
 const DialogBox = styled.div`
   width: 100%;
   max-width: 460px;
-  background: var(--wp-surface);
+  background: var(--wp-surface-elevated);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
+  animation: wp-pop-in 420ms var(--wp-ease-spring) both;
   border: 1px solid var(--wp-border);
   border-radius: var(--wp-radius-lg);
   box-shadow: var(--wp-shadow-xl);

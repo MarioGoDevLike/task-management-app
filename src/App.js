@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { TasksProvider } from './contexts/TasksContext';
 import { ThemeProvider } from './contexts/ThemeContext';
 import GlobalStyles from './design-system/GlobalStyles';
+import AuroraBackground from './components/AuroraBackground';
 import LoginPage from './components/LoginPage';
 import ForceChangePasswordPage from './components/ForceChangePasswordPage';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -61,6 +62,7 @@ function App() {
   return (
     <ThemeProvider>
       <GlobalStyles />
+      <AuroraBackground />
       <AuthProvider>
         <TasksProvider>
           <Router>
@@ -70,9 +72,11 @@ function App() {
               toastOptions={{
                 duration: 4000,
                 style: {
-                  background: 'var(--wp-surface)',
+                  background: 'var(--wp-surface-elevated)',
+                  backdropFilter: 'var(--wp-glass-blur)',
+                  WebkitBackdropFilter: 'var(--wp-glass-blur)',
                   color: 'var(--wp-text)',
-                  borderRadius: '6px',
+                  borderRadius: '12px',
                   boxShadow: 'var(--wp-shadow-lg)',
                   border: '1px solid var(--wp-border)',
                   fontSize: '13px',

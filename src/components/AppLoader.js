@@ -142,6 +142,8 @@ const Column = styled.div`
 
 const Card = styled.div`
   background: var(--wp-surface);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
   border: 1px solid var(--wp-border);
   border-radius: var(--wp-radius);
   padding: 10px 12px;
@@ -353,6 +355,8 @@ const KpiCard = styled.div`
   gap: 12px;
   padding: 14px 16px;
   background: var(--wp-surface);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
   border: 1px solid var(--wp-border);
   border-radius: var(--wp-radius-lg);
 `;
@@ -548,6 +552,8 @@ const MY_WORK_COLUMNS = '28px minmax(240px, 1fr) 180px 140px 96px 150px 44px';
 const GroupShell = styled.div`
   ${motion}
   background: var(--wp-surface);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
   border: 1px solid var(--wp-border);
   border-radius: var(--wp-radius-lg);
   overflow: hidden;
@@ -687,6 +693,8 @@ const TwoCol = styled.div`
 const Panel = styled.div`
   ${(p) => (p.$animate ? motion : '')}
   background: var(--wp-surface);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
   border: 1px solid var(--wp-border);
   border-radius: var(--wp-radius-lg);
   padding: ${(p) => p.$pad || '12px'};
@@ -815,7 +823,7 @@ export function PageSkeleton({ path }) {
 const Shell = styled.div`
   height: 100dvh;
   display: flex;
-  background: var(--wp-bg);
+  background: transparent;
   overflow: hidden;
 `;
 
@@ -823,6 +831,8 @@ const ShellSidebar = styled.div`
   width: 232px;
   flex-shrink: 0;
   background: var(--wp-sidebar-bg);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
   border-right: 1px solid var(--wp-sidebar-border);
   padding: 12px 10px;
   display: flex;

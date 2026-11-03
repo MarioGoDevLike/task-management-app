@@ -13,7 +13,7 @@ const Container = styled.div`
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--wp-bg);
+  background: transparent;
   padding: 24px;
   position: relative;
 `;
@@ -28,7 +28,10 @@ const TopBar = styled.div`
 `;
 
 const Card = styled.div`
-  background: var(--wp-surface);
+  background: var(--wp-surface-elevated);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
+  animation: wp-pop-in 420ms var(--wp-ease-spring) both;
   border-radius: var(--wp-radius-lg);
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.08);
   padding: 40px;

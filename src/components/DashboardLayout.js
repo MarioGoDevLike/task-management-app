@@ -1,9 +1,11 @@
 import React, { useState, useRef, useEffect, useCallback, Suspense } from 'react';
+import { createPortal } from 'react-dom';
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import styled from 'styled-components';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { CommandPalette, useCommandPalette } from './CommandPalette';
+import CreateTaskModal from './CreateTaskModal';
 import { PageSkeleton } from './AppLoader';
 import { hasPermission } from '../utils/permissions';
 import {
@@ -28,7 +30,7 @@ const SIDEBAR_KEY = 'workpilot-sidebar-collapsed';
 
 const LayoutWrapper = styled.div`
   height: 100dvh;
-  background: var(--wp-bg);
+  background: transparent;
   display: flex;
   color: var(--wp-text);
   overflow: hidden;
@@ -38,6 +40,8 @@ const Sidebar = styled.aside`
   width: ${({ $collapsed }) => ($collapsed ? '60px' : '232px')};
   height: 100dvh;
   background: var(--wp-sidebar-bg);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
   border-right: 1px solid var(--wp-sidebar-border);
   color: var(--wp-sidebar-text);
   padding: 12px ${({ $collapsed }) => ($collapsed ? '8px' : '10px')};
@@ -90,7 +94,8 @@ const BrandMark = styled.div`
   width: 28px;
   height: 28px;
   border-radius: var(--wp-radius);
-  background: var(--wp-primary);
+  background: linear-gradient(135deg, #6f9bff 0%, #4a6cf7 45%, #8b5cf6 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 6px 16px -4px rgba(91, 120, 255, 0.6);
   color: #fff;
   display: grid;
   place-items: center;
@@ -169,15 +174,25 @@ const StyledNavLink = styled(NavLink)`
   font-weight: 500;
   color: var(--wp-sidebar-text);
   text-decoration: none;
+  transition: background-color var(--wp-dur-fast) var(--wp-ease-out), color var(--wp-dur-fast) var(--wp-ease-out);
+
+  svg {
+    transition: transform var(--wp-dur) var(--wp-ease-spring), color var(--wp-dur-fast) var(--wp-ease-out);
+  }
 
   &:hover {
     background: var(--wp-sidebar-hover);
     color: var(--wp-sidebar-text-strong);
+
+    svg {
+      transform: scale(1.12);
+    }
   }
 
   &.active {
     background: var(--wp-sidebar-active);
     color: var(--wp-sidebar-text-strong);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 
     &::before {
       content: '';
@@ -188,6 +203,8 @@ const StyledNavLink = styled(NavLink)`
       width: 3px;
       border-radius: 0 3px 3px 0;
       background: var(--wp-sidebar-accent);
+      box-shadow: 0 0 12px var(--wp-sidebar-accent);
+      animation: wp-indicator var(--wp-dur-slow) var(--wp-ease-spring) both;
     }
 
     svg {
@@ -309,12 +326,17 @@ const Avatar = styled.div`
   flex-shrink: 0;
 `;
 
+/* Portaled to <body> and placed from the user button's rect: the sidebar
+ * scrolls (overflow clips) and is a backdrop-filter containing block, so a
+ * menu rendered inside it would be cut off when the sidebar is collapsed. */
 const Dropdown = styled.div`
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: 0;
+  position: fixed;
   min-width: 212px;
   background: var(--wp-surface-elevated);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
+  animation: wp-drop-up 200ms var(--wp-ease-out) both;
+  transform-origin: bottom center;
   border: 1px solid var(--wp-border);
   border-radius: var(--wp-radius-lg);
   box-shadow: var(--wp-shadow-lg);
@@ -374,6 +396,8 @@ const TopBar = styled.header`
   padding: 0 20px;
   border-bottom: 1px solid var(--wp-border);
   background: var(--wp-header-bg);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
   flex-shrink: 0;
   z-index: 100;
 
@@ -473,17 +497,40 @@ const PrimaryButton = styled.button`
   height: 32px;
   padding: 0 12px;
   border-radius: var(--wp-radius);
-  border: 1px solid var(--wp-primary);
-  background: var(--wp-primary);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: linear-gradient(135deg, var(--wp-primary-hover), var(--wp-primary) 55%, #7c5cf6);
   color: var(--wp-on-primary);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   flex-shrink: 0;
+  position: relative;
+  overflow: hidden;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 4px 14px -6px var(--wp-primary-glow);
+  transition: box-shadow var(--wp-dur) var(--wp-ease-out), transform var(--wp-dur) var(--wp-ease-spring);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    width: 40%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+    transform: translateX(-120%) skewX(-18deg);
+    pointer-events: none;
+  }
 
   &:hover {
-    background: var(--wp-primary-hover);
-    border-color: var(--wp-primary-hover);
+    transform: translateY(-1px);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 10px 24px -8px var(--wp-primary-glow);
+  }
+
+  &:hover::after {
+    transform: translateX(320%) skewX(-18deg);
+    transition: transform 700ms var(--wp-ease-out);
+  }
+
+  &:active {
+    transform: translateY(0) scale(0.97);
   }
 
   kbd {
@@ -504,7 +551,7 @@ const PageScroll = styled.div`
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
-  background: var(--wp-bg);
+  background: transparent;
 
   &:focus {
     outline: none;
@@ -517,6 +564,9 @@ const SidebarOverlay = styled.button`
   inset: 0;
   border: none;
   background: var(--wp-overlay);
+  backdrop-filter: var(--wp-overlay-blur);
+  -webkit-backdrop-filter: var(--wp-overlay-blur);
+  animation: wp-fade-in 220ms var(--wp-ease-out) both;
   z-index: 200;
   padding: 0;
   cursor: default;
@@ -583,7 +633,10 @@ const DashboardLayout = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(readCollapsed);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
   const userMenuRef = useRef(null);
+  const dropdownRef = useRef(null);
+  const [menuPos, setMenuPos] = useState(null);
   const palette = useCommandPalette();
   const closePalette = palette.close;
 
@@ -608,18 +661,35 @@ const DashboardLayout = () => {
 
   useEffect(() => {
     const onClickOutside = (e) => {
-      if (userMenuRef.current && !userMenuRef.current.contains(e.target)) {
-        setUserMenuOpen(false);
-      }
+      if (userMenuRef.current?.contains(e.target) || dropdownRef.current?.contains(e.target)) return;
+      setUserMenuOpen(false);
     };
+    const close = () => setUserMenuOpen(false);
     document.addEventListener('mousedown', onClickOutside);
-    return () => document.removeEventListener('mousedown', onClickOutside);
+    window.addEventListener('resize', close);
+    return () => {
+      document.removeEventListener('mousedown', onClickOutside);
+      window.removeEventListener('resize', close);
+    };
   }, []);
+
+  // Expanded sidebar: open upward over the button. Collapsed: open to its right.
+  const toggleUserMenu = () => {
+    const rect = userMenuRef.current?.getBoundingClientRect();
+    if (rect) {
+      setMenuPos(
+        isCollapsed && window.innerWidth > 1024
+          ? { left: rect.right + 8, bottom: window.innerHeight - rect.bottom }
+          : { left: rect.left, bottom: window.innerHeight - rect.top + 6 }
+      );
+    }
+    setUserMenuOpen((p) => !p);
+  };
 
   const handleCreateTask = useCallback(() => {
     closePalette();
-    navigate('/tasks', { state: { openCreateTask: true } });
-  }, [navigate, closePalette]);
+    setCreateOpen(true);
+  }, [closePalette]);
 
   // Global single-key shortcuts: N = new task, G then T/C/D/S = go to page.
   const allowedRef = useRef({});
@@ -733,8 +803,8 @@ const DashboardLayout = () => {
             {!isCollapsed && <span>Collapse</span>}
           </SidebarButton>
           <UserMenuWrap ref={userMenuRef}>
-            {userMenuOpen && (
-              <Dropdown role="menu">
+            {userMenuOpen && menuPos && createPortal(
+              <Dropdown role="menu" ref={dropdownRef} style={menuPos}>
                 <div className="head">{user?.email}</div>
                 <DropdownItem type="button" role="menuitem" onClick={toggleTheme}>
                   {isDark ? <Sun size={15} /> : <Moon size={15} />}
@@ -744,12 +814,13 @@ const DashboardLayout = () => {
                   <LogOut size={15} />
                   Sign out
                 </DropdownItem>
-              </Dropdown>
+              </Dropdown>,
+              document.body
             )}
             <UserButton
               type="button"
               $collapsed={isCollapsed}
-              onClick={() => setUserMenuOpen((p) => !p)}
+              onClick={toggleUserMenu}
               aria-expanded={userMenuOpen}
               aria-haspopup="menu"
               title={isCollapsed ? user?.fullName || user?.email : undefined}
@@ -809,7 +880,9 @@ const DashboardLayout = () => {
 
         <PageScroll id="main-content" tabIndex={-1}>
           <Suspense fallback={<PageSkeleton path={location.pathname} />}>
-            <Outlet />
+            <div className="wp-page" key={location.pathname}>
+              <Outlet />
+            </div>
           </Suspense>
         </PageScroll>
       </ContentArea>
@@ -819,6 +892,8 @@ const DashboardLayout = () => {
         onClose={palette.close}
         onCreateTask={handleCreateTask}
       />
+
+      {canCreateTask && <CreateTaskModal open={createOpen} onClose={() => setCreateOpen(false)} />}
     </LayoutWrapper>
   );
 };

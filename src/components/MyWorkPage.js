@@ -74,6 +74,8 @@ const Kpi = styled.button`
   gap: 12px;
   padding: 14px 16px;
   background: var(--wp-surface);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
   border: 1px solid var(--wp-border);
   border-radius: var(--wp-radius-lg);
   text-align: left;
@@ -124,6 +126,18 @@ const Kpi = styled.button`
     font-size: 12px;
     font-weight: 500;
     color: var(--wp-text-subtle);
+  }
+
+  transition: transform var(--wp-dur) var(--wp-ease-spring), box-shadow var(--wp-dur) var(--wp-ease-out),
+    border-color var(--wp-dur-fast) var(--wp-ease-out), background-color var(--wp-dur-fast) var(--wp-ease-out);
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--wp-shadow-md);
+  }
+
+  &:active {
+    transform: translateY(0) scale(0.985);
   }
 `;
 
@@ -206,10 +220,12 @@ const SearchField = styled.div`
 `;
 
 // Kept in sync with MY_WORK_COLUMNS in AppLoader.js (the loading skeleton).
-const MY_WORK_COLUMNS ='28px minmax(240px, 1fr) 180px 140px 96px 150px 44px';
+const MY_WORK_COLUMNS ='28px minmax(240px, 1fr) 180px 160px 96px 150px 44px';
 
 const Group = styled.section`
   background: var(--wp-surface);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
   border: 1px solid var(--wp-border);
   border-radius: var(--wp-radius-lg);
   overflow: hidden;
@@ -366,10 +382,88 @@ const CompleteButton = styled.button`
   }
 `;
 
+/* Status pill that is also a native <select>: keyboard and screen-reader
+ * friendly, and it opens the OS menu so it never clips inside the row. */
+const StatusPicker = styled.label`
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  height: 26px;
+  border-radius: 999px;
+  border: 1px solid var(--wp-border);
+  background: var(--wp-surface-2);
+  transition: border-color var(--wp-dur-fast) var(--wp-ease-out), box-shadow var(--wp-dur) var(--wp-ease-out),
+    background-color var(--wp-dur-fast) var(--wp-ease-out);
+
+  .dot {
+    position: absolute;
+    left: 10px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--status-color, var(--wp-text-subtle));
+    box-shadow: 0 0 6px var(--status-color, transparent);
+    pointer-events: none;
+  }
+
+  .chev {
+    position: absolute;
+    right: 8px;
+    color: var(--wp-text-subtle);
+    pointer-events: none;
+    transition: transform var(--wp-dur) var(--wp-ease-spring);
+  }
+
+  select {
+    appearance: none;
+    max-width: 100%;
+    height: 100%;
+    padding: 0 26px 0 23px;
+    border: none;
+    border-radius: inherit;
+    background: transparent;
+    color: var(--wp-text);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    text-overflow: ellipsis;
+
+    &:focus {
+      outline: none;
+    }
+
+    &:disabled {
+      cursor: progress;
+    }
+  }
+
+  &:hover {
+    border-color: var(--wp-border-strong);
+    background: var(--wp-surface-3);
+
+    .chev {
+      transform: translateY(1px);
+    }
+  }
+
+  &:focus-within {
+    border-color: var(--wp-primary);
+    box-shadow: 0 0 0 3px var(--wp-focus-ring);
+  }
+
+  option {
+    color: var(--wp-text);
+    background: var(--wp-bg);
+  }
+`;
+
 const EmptyState = styled.div`
   padding: 56px 24px;
   text-align: center;
   background: var(--wp-surface);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
   border: 1px dashed var(--wp-border-strong);
   border-radius: var(--wp-radius-lg);
 
@@ -511,20 +605,22 @@ const MyWorkPage = () => {
     [setTasks]
   );
 
-  const complete = async (task) => {
-    if (!doneStatus) return;
+  // Moves a task to `status` and offers an undo, since done tasks leave this list.
+  const changeStatus = async (task, status) => {
+    if (status === task.status) return;
     const previous = task.status;
-    if (!(await updateStatus(task, doneStatus))) return;
+    if (!(await updateStatus(task, status))) return;
     const title = task.title.length > 40 ? `${task.title.slice(0, 40)}…` : task.title;
+    const label = columnById[status]?.isDone ? 'Completed' : `Moved to ${columnById[status]?.title || status}:`;
     toast.success(
       (t) => (
         <span>
-          Completed “{title}”
+          {label} “{title}”
           <UndoButton
             type="button"
             onClick={() => {
               toast.dismiss(t.id);
-              updateStatus({ ...task, status: doneStatus }, previous);
+              updateStatus({ ...task, status }, previous);
             }}
           >
             Undo
@@ -534,6 +630,8 @@ const MyWorkPage = () => {
       { duration: 5000 }
     );
   };
+
+  const complete = (task) => doneStatus && changeStatus(task, doneStatus);
 
   const goToBoard = (task, extraState) => {
     try {
@@ -685,10 +783,34 @@ const MyWorkPage = () => {
                           )}
                         </div>
                         <div>
-                          <StatusTag $color={status?.color}>
-                            <span className="dot" aria-hidden />
-                            {status?.title || task.status}
-                          </StatusTag>
+                          {canUpdate ? (
+                            <StatusPicker
+                              style={{ '--status-color': status?.color }}
+                              title="Change status"
+                              onClick={(e) => e.stopPropagation()}
+                              onKeyDown={(e) => e.stopPropagation()}
+                            >
+                              <span className="dot" aria-hidden />
+                              <select
+                                value={task.status}
+                                onChange={(e) => changeStatus(task, e.target.value)}
+                                aria-label={`Status of "${task.title}"`}
+                              >
+                                {!status && <option value={task.status}>{task.status}</option>}
+                                {columns.map((c) => (
+                                  <option key={c.id} value={c.id}>
+                                    {c.label}
+                                  </option>
+                                ))}
+                              </select>
+                              <ChevronDown size={12} className="chev" aria-hidden />
+                            </StatusPicker>
+                          ) : (
+                            <StatusTag $color={status?.color}>
+                              <span className="dot" aria-hidden />
+                              {status?.title || task.status}
+                            </StatusTag>
+                          )}
                         </div>
                         <div>
                           <PriorityTag priority={task.priority} />

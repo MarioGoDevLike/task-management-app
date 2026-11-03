@@ -320,3 +320,14 @@ function plainTextToSafeDescriptionHtml(text) {
   );
   return `<p>${escaped.join('<br>')}</p>`;
 }
+
+/** Map Firebase / API errors when saving tasks with large descriptions. */
+export function getTaskSaveErrorMessage(error, description) {
+  const msg = String(error?.response?.data?.message || error?.message || '');
+  if (msg.includes('longer than') || msg.includes('1048487')) {
+    return 'Task content is too large. Remove some images or use smaller photos.';
+  }
+  const sizeErr = validateDescriptionForFirestore(description);
+  if (sizeErr) return sizeErr;
+  return msg || 'Failed to save task';
+}
