@@ -49,12 +49,14 @@
   "build": {
     "appId": "com.taskmanagement.app",
     "productName": "Workly",
+    "icon": "public/icon.png",
     "directories": {
       "output": "dist"
     },
     "files": [
       "build/**/*",
       "public/electron.js",
+      "public/icon.png",
       "backend/**/*",
       "node_modules/**/*"
     ],

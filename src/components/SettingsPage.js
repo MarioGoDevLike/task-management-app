@@ -32,6 +32,9 @@ const PageWrapper = styled.div`
   min-height: 100%;
   background: transparent;
   padding: 16px 20px 32px;
+  /* Size children against the space Settings actually gets (the app
+     sidebar eats into the viewport), not the viewport itself. */
+  container: settings / inline-size;
 
   @media (max-width: 768px) {
     padding: 12px;
@@ -46,8 +49,8 @@ const SettingsLayout = styled.div`
   max-width: 1400px;
   margin: 0 auto;
 
-  @media (max-width: 1024px) {
-    grid-template-columns: 1fr;
+  @container settings (max-width: 860px) {
+    grid-template-columns: minmax(0, 1fr);
     gap: 12px;
   }
 `;
@@ -68,8 +71,9 @@ const Sidebar = styled.nav`
   border: 1px solid var(--wp-border);
   border-radius: var(--wp-radius-lg);
   padding: 8px;
+  min-width: 0;
 
-  @media (max-width: 1024px) {
+  @container settings (max-width: 860px) {
     position: static;
   }
 `;
@@ -106,9 +110,11 @@ const SidebarTabsList = styled.div`
   flex-direction: column;
   gap: 1px;
 
-  @media (max-width: 1024px) {
+  @container settings (max-width: 860px) {
     flex-direction: row;
+    gap: 4px;
     overflow-x: auto;
+    scrollbar-width: thin;
   }
 `;
 
@@ -147,6 +153,7 @@ const SidebarTabButton = styled.button`
 const ContentArea = styled.main`
   min-width: 0;
   background: transparent;
+  container: settings-content / inline-size;
 `;
 
 const SearchResults = styled.div`
@@ -224,8 +231,14 @@ const SummaryCard = styled.div`
   padding: 14px 16px;
   border: 1px solid var(--wp-border);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 10px 12px;
+  min-width: 0;
+
+  > p {
+    flex-basis: 100%;
+  }
 
   transition: transform var(--wp-dur) var(--wp-ease-spring), box-shadow var(--wp-dur) var(--wp-ease-out),
     border-color var(--wp-dur-fast) var(--wp-ease-out), background-color var(--wp-dur-fast) var(--wp-ease-out);
@@ -289,6 +302,11 @@ const UsersHeader = styled.div`
   gap: 16px;
   justify-content: space-between;
 
+  > div:first-child {
+    flex: 1 1 260px;
+    min-width: 0;
+  }
+
   h2 {
     margin: 0;
     font-size: 15px;
@@ -316,7 +334,7 @@ const UsersList = styled.div`
 
 const UserRow = styled.div`
   display: grid;
-  grid-template-columns: minmax(200px, 2fr) minmax(250px, 3fr) auto;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
   gap: 20px;
   background: var(--wp-surface);
   border-radius: var(--wp-radius-lg);
@@ -331,9 +349,10 @@ const UserRow = styled.div`
     box-shadow: var(--wp-shadow-sm);
   }
 
-  @media (max-width: 900px) {
-    grid-template-columns: 1fr;
-    gap: 16px;
+  @container settings-content (max-width: 720px) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    padding: 16px;
   }
 `;
 
@@ -341,6 +360,8 @@ const UserIdentity = styled.div`
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 
   strong {
     font-size: 16px;
@@ -384,8 +405,8 @@ const RoleToggleGroup = styled.div`
 
 const RoleToggle = styled.button`
   border: 1.5px solid ${({ active }) => (active ? 'var(--wp-primary)' : 'var(--wp-primary-muted)')};
-  background: ${({ active }) => (active ? 'var(--wp-primary)' : 'white')};
-  color: ${({ active }) => (active ? 'white' : 'var(--wp-primary)')};
+  background: ${({ active }) => (active ? 'var(--wp-primary)' : 'var(--wp-surface-2)')};
+  color: ${({ active }) => (active ? 'var(--wp-on-primary)' : 'var(--wp-primary)')};
   font-weight: 600;
   font-size: 12px;
   padding: 8px 14px;
@@ -422,11 +443,14 @@ const UserSearchBar = styled.div`
   background: var(--wp-surface-2);
   border-radius: var(--wp-radius-lg);
   border: 1px solid var(--wp-border);
-  padding: 12px 16px;
+  padding: 10px 14px;
+  flex: 1 1 220px;
+  min-width: 0;
   max-width: 360px;
 
   input {
     flex: 1;
+    min-width: 0;
     border: none;
     background: transparent;
     font-size: 13px;
@@ -1551,7 +1575,7 @@ const SettingsPage = () => {
                   disabled={tab.comingSoon}
                 >
                   <Icon size={16} />
-                  <span style={{ flex: 1 }}>{tab.label}</span>
+                  <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{tab.label}</span>
                   {tab.comingSoon && (
                     <span style={{ fontSize: '10px', fontWeight: 600, color: 'var(--wp-text-subtle)', textTransform: 'uppercase' }}>
                       Soon
@@ -1626,7 +1650,7 @@ const SettingsPage = () => {
                   </h2>
                   <p>Assign or adjust workspace roles for every collaborator in a single view.</p>
                 </div>
-                <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end', flex: '1 1 320px', minWidth: 0 }}>
                   <UserSearchBar>
                     <Search size={16} color="var(--wp-primary)" />
                     <input
@@ -1705,7 +1729,7 @@ const SettingsPage = () => {
                               </div>
                             )}
                           </div>
-                          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', justifyContent: 'flex-end' }}>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', justifyContent: 'flex-end' }}>
                             <button
                               type="button"
                               onClick={() => handleEditUser(account)}
@@ -1714,7 +1738,7 @@ const SettingsPage = () => {
                                 padding: '10px 16px',
                                 border: '1.5px solid var(--wp-border)',
                                 borderRadius: '8px',
-                                background: 'white',
+                                background: 'var(--wp-surface-2)',
                                 color: 'var(--wp-text-muted)',
                                 cursor: isDeletingUser === account._id || updatingUserId === account._id ? 'not-allowed' : 'pointer',
                                 display: 'flex',
@@ -1736,7 +1760,7 @@ const SettingsPage = () => {
                                 if (isDeletingUser !== account._id && updatingUserId !== account._id) {
                                   e.currentTarget.style.borderColor = 'var(--wp-border)';
                                   e.currentTarget.style.color = 'var(--wp-text-muted)';
-                                  e.currentTarget.style.background = 'white';
+                                  e.currentTarget.style.background = 'var(--wp-surface-2)';
                                 }
                               }}
                             >
@@ -1751,7 +1775,7 @@ const SettingsPage = () => {
                                 padding: '10px 16px',
                                 border: '1.5px solid var(--wp-error-bg)',
                                 borderRadius: '8px',
-                                background: isDeletingUser === account._id ? 'var(--wp-error-border)' : 'white',
+                                background: isDeletingUser === account._id ? 'var(--wp-error-border)' : 'var(--wp-surface-2)',
                                 color: isDeletingUser === account._id ? 'var(--wp-error)' : 'var(--wp-error)',
                                 cursor: isDeletingUser === account._id || updatingUserId === account._id ? 'not-allowed' : 'pointer',
                                 display: 'flex',
@@ -1771,7 +1795,7 @@ const SettingsPage = () => {
                               onMouseLeave={(e) => {
                                 if (isDeletingUser !== account._id && updatingUserId !== account._id) {
                                   e.currentTarget.style.borderColor = 'var(--wp-error-border)';
-                                  e.currentTarget.style.background = 'white';
+                                  e.currentTarget.style.background = 'var(--wp-surface-2)';
                                 }
                               }}
                             >
@@ -2031,7 +2055,8 @@ const SettingsPage = () => {
                             padding: 8,
                             borderRadius: 8,
                             border: '1px solid var(--wp-border)',
-                            background: '#fff',
+                            background: 'var(--wp-surface-2)',
+                            color: 'var(--wp-text-muted)',
                             cursor: index === 0 ? 'not-allowed' : 'pointer',
                           }}
                         >
@@ -2052,7 +2077,8 @@ const SettingsPage = () => {
                             padding: 8,
                             borderRadius: 8,
                             border: '1px solid var(--wp-border)',
-                            background: '#fff',
+                            background: 'var(--wp-surface-2)',
+                            color: 'var(--wp-text-muted)',
                             cursor: index === kanbanDraft.length - 1 ? 'not-allowed' : 'pointer',
                           }}
                         >
@@ -2077,7 +2103,7 @@ const SettingsPage = () => {
                             padding: '8px 12px',
                             borderRadius: 8,
                             border: '1px solid var(--wp-error-border)',
-                            background: '#fff',
+                            background: 'var(--wp-surface-2)',
                             color: 'var(--wp-error)',
                             fontWeight: 600,
                             fontSize: 12,
