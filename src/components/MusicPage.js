@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
+import toast from 'react-hot-toast';
 import {
   Search,
   X,
@@ -21,9 +22,22 @@ import {
   Music2,
   Loader2,
   KeyRound,
+  ListMusic,
+  Pencil,
+  ChevronLeft,
+  Check,
 } from 'lucide-react';
 import { useMusic } from '../contexts/MusicContext';
-import { searchYouTube, fetchVideos, parseYouTubeId, hasYouTubeKey, formatTime } from '../services/youtube';
+import {
+  searchYouTube,
+  fetchVideos,
+  fetchPlaylistInfo,
+  fetchPlaylistTracks,
+  parseYouTubeId,
+  parsePlaylistId,
+  hasYouTubeKey,
+  formatTime,
+} from '../services/youtube';
 import { SeekBar, Slider, TimeReadout } from './MusicMiniPlayer';
 
 /* ----------------------------------------------------------------- layout */
@@ -660,8 +674,312 @@ function TrackRow({ track, list, index, music, mode }) {
   );
 }
 
+/* -------------------------------------------------------------- playlists */
+
+const PlaylistForm = styled.form`
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 10px;
+  border-bottom: 1px solid var(--wp-border);
+
+  input {
+    height: 38px;
+    min-width: 0;
+    padding: 0 12px;
+    border: 1px solid var(--wp-border);
+    border-radius: 10px;
+    background: var(--wp-surface);
+    color: var(--wp-text);
+    font: inherit;
+    font-size: 13px;
+    outline: none;
+
+    &::placeholder {
+      color: var(--wp-text-subtle);
+    }
+    &:focus {
+      border-color: var(--wp-primary-border);
+      box-shadow: 0 0 0 3px var(--wp-focus-ring);
+    }
+  }
+  ${SubmitBtn} {
+    height: 38px;
+  }
+
+  @media (max-width: 640px) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    .url {
+      grid-column: 1 / -1;
+    }
+  }
+`;
+
+const RenameInput = styled.input`
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--wp-primary-border);
+  border-radius: 8px;
+  background: var(--wp-surface);
+  color: var(--wp-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  outline: none;
+  box-shadow: 0 0 0 3px var(--wp-focus-ring);
+`;
+
+const PlaylistHead = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 4px;
+
+  .name {
+    flex: 1;
+    min-width: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--wp-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+`;
+
+function PlaylistRow({ playlist, loading, onPlay, onOpen, music }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(playlist.name);
+
+  const finish = (save) => {
+    if (save) music.renamePlaylist(playlist.listId, draft);
+    else setDraft(playlist.name);
+    setEditing(false);
+  };
+
+  return (
+    <Row>
+      <button type="button" className="thumb" onClick={onPlay} aria-label={`Play ${playlist.name}`} disabled={loading}>
+        {playlist.thumb ? <img src={playlist.thumb} alt="" loading="lazy" /> : null}
+        <span className="overlay" aria-hidden style={loading ? { opacity: 1 } : undefined}>
+          {loading ? <Loader2 size={18} className="spin" /> : <Play size={18} fill="currentColor" />}
+        </span>
+        {playlist.count > 0 && <span className="dur">{playlist.count}</span>}
+      </button>
+      {editing ? (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            finish(true);
+          }}
+        >
+          <RenameInput
+            autoFocus
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={() => finish(true)}
+            onKeyDown={(e) => e.key === 'Escape' && finish(false)}
+            aria-label="Playlist name"
+            maxLength={80}
+          />
+        </form>
+      ) : (
+        <div className="info" onClick={onOpen} title={`Open ${playlist.name}`}>
+          <div className="title">{playlist.name}</div>
+          <div className="sub">
+            {playlist.count ? `${playlist.count} songs` : 'Playlist'}
+            {playlist.name !== playlist.title ? ` · ${playlist.title}` : playlist.channel ? ` · ${playlist.channel}` : ''}
+          </div>
+        </div>
+      )}
+      <div className="actions">
+        {editing ? (
+          <RowBtn type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => finish(true)} aria-label="Save name" title="Save name">
+            <Check size={15} />
+          </RowBtn>
+        ) : (
+          <RowBtn
+            type="button"
+            onClick={() => {
+              setDraft(playlist.name);
+              setEditing(true);
+            }}
+            aria-label={`Rename ${playlist.name}`}
+            title="Rename"
+          >
+            <Pencil size={15} />
+          </RowBtn>
+        )}
+        <RowBtn type="button" className="opt" onClick={onOpen} aria-label={`Show songs in ${playlist.name}`} title="Show songs">
+          <ListMusic size={15} />
+        </RowBtn>
+        <RowBtn
+          type="button"
+          onClick={() => {
+            music.removePlaylist(playlist.listId);
+            toast(`Removed “${playlist.name}”`);
+          }}
+          aria-label={`Delete ${playlist.name}`}
+          title="Delete playlist"
+        >
+          <Trash2 size={15} />
+        </RowBtn>
+      </div>
+    </Row>
+  );
+}
+
+/** Saved playlists: paste a link, name it, play it whenever. Songs are fetched on first use each session. */
+function PlaylistsPanel({ music, url, setUrl }) {
+  const [name, setName] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [loadingId, setLoadingId] = useState(null);
+  const [open, setOpen] = useState(null); // { listId, tracks }
+  const tracksCache = useRef(new Map());
+  const abortRef = useRef(null);
+
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  const save = async (e) => {
+    e.preventDefault();
+    setError('');
+    const listId = parsePlaylistId(url);
+    if (!listId) {
+      setError('Paste a YouTube playlist link — it has “list=” in the address.');
+      return;
+    }
+    const existing = music.playlists.find((p) => p.listId === listId);
+    if (existing) {
+      setError(`Already saved as “${existing.name}”.`);
+      return;
+    }
+    abortRef.current?.abort();
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    setSaving(true);
+    try {
+      const info = await fetchPlaylistInfo(listId, ctrl.signal);
+      const finalName = name.trim() || info.title;
+      music.savePlaylist({ listId, name: finalName, ...info });
+      toast.success(`Saved “${finalName}”`);
+      setUrl('');
+      setName('');
+    } catch (err) {
+      if (err.name !== 'AbortError') setError(err.message);
+    } finally {
+      if (abortRef.current === ctrl) setSaving(false);
+    }
+  };
+
+  const withTracks = async (playlist, then) => {
+    setError('');
+    setLoadingId(playlist.listId);
+    try {
+      let tracks = tracksCache.current.get(playlist.listId);
+      if (!tracks) {
+        tracks = await fetchPlaylistTracks(playlist.listId);
+        tracksCache.current.set(playlist.listId, tracks);
+      }
+      if (!tracks.length) setError(`“${playlist.name}” has no songs that can be played here.`);
+      else then(tracks);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoadingId(null);
+    }
+  };
+
+  const play = (playlist) =>
+    withTracks(playlist, (tracks) => {
+      const start = music.shuffle ? tracks[Math.floor(Math.random() * tracks.length)] : tracks[0];
+      music.playTrack(start, tracks);
+    });
+
+  const openPlaylist = open && music.playlists.find((p) => p.listId === open.listId);
+
+  if (openPlaylist) {
+    return (
+      <>
+        <PlaylistHead>
+          <TextBtn type="button" onClick={() => setOpen(null)}>
+            <ChevronLeft size={15} /> Playlists
+          </TextBtn>
+          <span className="name" title={openPlaylist.name}>{openPlaylist.name}</span>
+          <TextBtn type="button" onClick={() => music.playTrack(open.tracks[0], open.tracks)}>
+            <Play size={13} fill="currentColor" /> Play all
+          </TextBtn>
+        </PlaylistHead>
+        <Rows role="tabpanel" aria-label={openPlaylist.name}>
+          {open.tracks.map((t, i) => (
+            <TrackRow key={`${t.id}-${i}`} track={t} list={open.tracks} index={i} music={music} mode="playlist" />
+          ))}
+        </Rows>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <PlaylistForm onSubmit={save} aria-label="Save a playlist">
+        <input
+          className="url"
+          type="text"
+          inputMode="url"
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          placeholder="Paste a YouTube playlist link"
+          aria-label="Playlist link"
+          disabled={!hasYouTubeKey}
+          autoComplete="off"
+        />
+        <input
+          type="text"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Name it (optional)"
+          aria-label="Playlist name"
+          maxLength={80}
+          disabled={!hasYouTubeKey}
+          autoComplete="off"
+        />
+        <SubmitBtn type="submit" disabled={!hasYouTubeKey || saving || !url.trim()}>
+          {saving ? <Loader2 size={14} className="spin" /> : <ListPlus size={14} />}
+          Save
+        </SubmitBtn>
+      </PlaylistForm>
+
+      {error && <ErrorNote role="alert">{error}</ErrorNote>}
+
+      {music.playlists.length ? (
+        <Rows role="tabpanel" aria-label="Saved playlists">
+          {music.playlists.map((p) => (
+            <PlaylistRow
+              key={p.listId}
+              playlist={p}
+              music={music}
+              loading={loadingId === p.listId}
+              onPlay={() => play(p)}
+              onOpen={() => withTracks(p, (tracks) => setOpen({ listId: p.listId, tracks }))}
+            />
+          ))}
+        </Rows>
+      ) : (
+        <Empty>
+          <span className="icon"><ListMusic size={20} /></span>
+          <strong>No saved playlists yet</strong>
+          {hasYouTubeKey
+            ? 'Paste a YouTube playlist link above, give it a name, and play it any time.'
+            : 'Saving playlists needs the YouTube API key (see the Results tab).'}
+        </Empty>
+      )}
+    </>
+  );
+}
+
 const TAB_KEY = 'workly-music-tab';
-const TABS = ['results', 'queue', 'liked', 'history'];
+const TABS = ['results', 'playlists', 'queue', 'liked', 'history'];
 
 export default function MusicPage() {
   const music = useMusic();
@@ -670,6 +988,7 @@ export default function MusicPage() {
   const [results, setResults] = useState(music.lastSearch?.results || []);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState('');
+  const [playlistUrl, setPlaylistUrl] = useState('');
   const [tab, setTab] = useState(() => {
     try {
       const saved = localStorage.getItem(TAB_KEY);
@@ -699,6 +1018,13 @@ export default function MusicPage() {
     setError('');
 
     const linkId = parseYouTubeId(q);
+    // A playlist link (no single video in it) goes to the Playlists tab, ready to save.
+    if (!linkId && parsePlaylistId(q)) {
+      setPlaylistUrl(q);
+      setQuery('');
+      setTab('playlists');
+      return;
+    }
     const cached = linkId ? null : music.cachedSearch(q);
     if (cached) {
       setResults(cached);
@@ -728,6 +1054,7 @@ export default function MusicPage() {
 
   const lists = {
     results,
+    playlists: [],
     queue: music.queue,
     liked: music.favorites,
     history: music.history,
@@ -793,7 +1120,7 @@ export default function MusicPage() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={hasYouTubeKey ? 'Search songs, artists, lo-fi mixes… or paste a YouTube link' : 'YouTube search needs an API key'}
+            placeholder={hasYouTubeKey ? 'Search songs, artists, lo-fi mixes… or paste a YouTube or playlist link' : 'YouTube search needs an API key'}
             aria-label="Search YouTube"
             disabled={!hasYouTubeKey}
             autoComplete="off"
@@ -915,6 +1242,7 @@ export default function MusicPage() {
         <Tabs role="tablist">
           {[
             ['results', 'Results', results.length],
+            ['playlists', 'Playlists', music.playlists.length],
             ['queue', 'Queue', music.queue.length],
             ['liked', 'Liked', music.favorites.length],
             ['history', 'Recently played', music.history.length],
@@ -944,7 +1272,9 @@ export default function MusicPage() {
 
         {tab === 'results' && error && <ErrorNote role="alert">{error}</ErrorNote>}
 
-        {tab === 'results' && searching ? (
+        {tab === 'playlists' ? (
+          <PlaylistsPanel music={music} url={playlistUrl} setUrl={setPlaylistUrl} />
+        ) : tab === 'results' && searching ? (
           <Empty>
             <Loader2 size={20} className="spin" />
             Searching YouTube…

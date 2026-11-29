@@ -10,7 +10,7 @@ import LoginPage from './components/LoginPage';
 import ForceChangePasswordPage from './components/ForceChangePasswordPage';
 import ProtectedRoute from './components/ProtectedRoute';
 import DashboardLayout from './components/DashboardLayout';
-import { AppBootSkeleton } from './components/AppLoader';
+import { AppBootSkeleton, SupportShellSkeleton } from './components/AppLoader';
 import { isClient } from './utils/permissions';
 
 // Pages are split into their own chunks; DashboardLayout provides the Suspense boundary.
@@ -48,7 +48,7 @@ const AppContent = () => {
   if (isClient(user)) {
     return (
       <ProtectedRoute>
-        <Suspense fallback={<AppBootSkeleton />}>
+        <Suspense fallback={<SupportShellSkeleton />}>
           <Routes>
             <Route path="/support" element={<ClientSupportShell />} />
             <Route path="*" element={<Navigate to="/support" replace />} />

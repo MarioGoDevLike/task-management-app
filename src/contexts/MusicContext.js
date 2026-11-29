@@ -11,7 +11,7 @@ import { loadYouTubeApi } from '../services/youtube';
  * it is laid over that page's "stage" element; everywhere else it is parked
  * off-screen and keeps playing.
  *
- * Library (queue, likes, history, searches, volume, last position) is kept per
+ * Library (queue, likes, saved playlists, history, searches, volume, last position) is kept per
  * user in localStorage, so it is remembered on this device.
  */
 
@@ -26,6 +26,7 @@ const DEFAULTS = {
   favorites: [],
   recentSearches: [],
   lastSearch: null,
+  playlists: [], // saved YouTube playlists: { listId, name, title, channel, thumb, count, addedAt }
   volume: 70,
   muted: false,
   shuffle: false,
@@ -421,6 +422,20 @@ export function MusicProvider({ userKey, children }) {
       },
       forgetSearch(query) {
         commit((l) => ({ recentSearches: l.recentSearches.filter((s) => s !== query) }));
+      },
+      /** Saves a playlist (newest first). Returns false if that playlist is already saved. */
+      savePlaylist(playlist) {
+        if (libRef.current.playlists.some((p) => p.listId === playlist.listId)) return false;
+        commit((l) => ({ playlists: [{ ...playlist, addedAt: Date.now() }, ...l.playlists] }));
+        return true;
+      },
+      renamePlaylist(listId, name) {
+        const n = name.trim();
+        if (!n) return;
+        commit((l) => ({ playlists: l.playlists.map((p) => (p.listId === listId ? { ...p, name: n } : p)) }));
+      },
+      removePlaylist(listId) {
+        commit((l) => ({ playlists: l.playlists.filter((p) => p.listId !== listId) }));
       },
     };
   }, [commit, loadTrack, next, playAt, status]);

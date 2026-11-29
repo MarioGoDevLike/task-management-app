@@ -1201,15 +1201,15 @@ function imagesHtml(images, alt) {
   return images.map((src) => `<p><img src="${src}" alt="${alt}"></p>`).join('');
 }
 
-/** Task body: who asked, the request (text + photos), and, for a step task, that step. */
+/** Task body: who asked, the request (text + photos), and, for a multi-issue request, that issue. */
 function buildSupportTaskHtml({ requester, subject, description, images, step, index, total }) {
   const who = escapeHtml(requester.fullName || requester.email || 'a user');
   const email = requester.email && requester.fullName ? ` (${escapeHtml(requester.email)})` : '';
   let html = `<p><strong>Support request from ${who}${email}</strong></p>`;
   if (step) {
-    html += `<p><strong>Step ${index + 1} of ${total}</strong> of "${escapeHtml(subject)}"</p>`;
+    html += `<p><strong>Issue ${index + 1} of ${total}</strong> in "${escapeHtml(subject)}"</p>`;
     if (step.text) html += textToParagraphs(step.text);
-    html += imagesHtml(step.images, `Step ${index + 1} attachment`);
+    html += imagesHtml(step.images, `Issue ${index + 1} attachment`);
     if (description || images.length) html += '<p><br></p><p><strong>Request details</strong></p>';
   }
   if (description) html += textToParagraphs(description);
@@ -1236,8 +1236,9 @@ export const firebaseSupportApi = {
 
   /**
    * Files a ticket into the requester's assigned support project.
-   * With steps, every step becomes its own task; without, one task holds the
-   * description. All tasks of a ticket share `supportTicketId`.
+   * Each issue (`steps`) becomes its own task; a single issue, or a legacy
+   * description-only request, is one task named after the subject. All tasks
+   * of a ticket share `supportTicketId`.
    */
   async createTicket(body) {
     const u = await requireSupportAccess();
@@ -1249,7 +1250,7 @@ export const firebaseSupportApi = {
     const descriptionImages = (Array.isArray(body?.images) ? body.images : []).slice(0, SUPPORT_MAX_IMAGES_PER_STEP);
     const rawSteps = Array.isArray(body?.steps) ? body.steps : [];
     if (rawSteps.length > SUPPORT_MAX_STEPS) {
-      throw apiError(`Up to ${SUPPORT_MAX_STEPS} steps per request`, 400);
+      throw apiError(`Up to ${SUPPORT_MAX_STEPS} issues per request`, 400);
     }
     const steps = rawSteps
       .map((s) => ({
@@ -1262,7 +1263,7 @@ export const firebaseSupportApi = {
       throw apiError('One of the attached images is not a supported format', 400);
     }
     if (!description && !descriptionImages.length && !steps.length) {
-      throw apiError('Add a description, a photo, or at least one step', 400);
+      throw apiError('Describe at least one issue', 400);
     }
 
     const usnap = await getDoc(doc(db, 'users', u.uid));
@@ -1279,9 +1280,13 @@ export const firebaseSupportApi = {
 
     const requester = await getUserMini(u.uid, {});
     const intro = { requester, subject, description, images: descriptionImages };
-    const parts = steps.length
+    // One issue and no separate description is just a plain request: one task named after the subject.
+    const single = steps.length === 1 && !description && !descriptionImages.length;
+    const parts = single
+      ? [{ title: subject, html: buildSupportTaskHtml({ ...intro, description: steps[0].text, images: steps[0].images }) }]
+      : steps.length
       ? steps.map((step, i) => ({
-          title: firstLine(step.text) || `${subject} (step ${i + 1})`,
+          title: firstLine(step.text) || `${subject} (issue ${i + 1})`,
           html: buildSupportTaskHtml({ ...intro, step, index: i, total: steps.length }),
         }))
       : [{ title: subject, html: buildSupportTaskHtml(intro) }];
@@ -1347,8 +1352,17 @@ export const firebaseSupportApi = {
       .map(([id, tasks]) => {
         const first = tasks[0];
         const proj = projById[first.projectId];
-        const done = tasks.filter((t) => colById[t.status]?.isDone || t.isArchived).length;
+        const isDone = (t) => !!(colById[t.status]?.isDone || t.isArchived);
+        const done = tasks.filter(isDone).length;
         const col = colById[first.status];
+        const steps = [...tasks]
+          .sort((a, b) => (a.supportStep || 0) - (b.supportStep || 0))
+          .map((t) => ({
+            title: t.title || '',
+            done: isDone(t),
+            status: colById[t.status]?.label || t.status || 'Open',
+            statusColor: colById[t.status]?.color,
+          }));
         const single = tasks.length === 1;
         return {
           id,
@@ -1357,6 +1371,7 @@ export const firebaseSupportApi = {
           projectColor: proj?.color || '#64748b',
           stepCount: tasks.length,
           doneCount: done,
+          steps,
           status: single ? col?.label || first.status || 'Open' : `${done}/${tasks.length} done`,
           statusColor: single ? col?.color : undefined,
           isResolved: done === tasks.length,

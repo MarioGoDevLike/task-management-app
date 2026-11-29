@@ -15,10 +15,17 @@ jest.mock('react-hot-toast', () => {
 
 // Fake IFrame Player: records calls and lets tests fire player events.
 const mockPlayers = [];
+let mockHasKey = false;
+const mockPlaylistTracks = jest.fn();
 jest.mock('../services/youtube', () => {
   const actual = jest.requireActual('../services/youtube');
   return {
     ...actual,
+    get hasYouTubeKey() {
+      return mockHasKey;
+    },
+    fetchPlaylistInfo: async () => ({ title: 'Deep Focus', channel: 'Lofi Co', thumb: '', count: 3 }),
+    fetchPlaylistTracks: (...a) => mockPlaylistTracks(...a),
     loadYouTubeApi: () =>
       Promise.resolve({
         Player: function Player(_el, opts) {
@@ -80,6 +87,7 @@ function mount(user = 'u1') {
 
 beforeEach(() => {
   mockPlayers.length = 0;
+  mockHasKey = false;
   localStorage.clear();
 });
 afterEach(() => {
@@ -169,4 +177,76 @@ test('Music page shows setup guidance when no API key is configured', () => {
   const liked = [...el.querySelectorAll('[role="tab"]')].find((t) => t.textContent.startsWith('Liked'));
   act(() => liked.click());
   expect(el.textContent).toContain('No liked songs yet');
+});
+
+test('parsePlaylistId reads the list param from playlist and watch links', () => {
+  const { parsePlaylistId } = jest.requireActual('../services/youtube');
+  expect(parsePlaylistId('https://www.youtube.com/playlist?list=PLabc123DEF456')).toBe('PLabc123DEF456');
+  expect(parsePlaylistId('https://youtube.com/watch?v=aaaaaaaaaaa&list=PLxyz987654321&index=2')).toBe('PLxyz987654321');
+  expect(parsePlaylistId('https://music.youtube.com/playlist?list=OLAK5uy_abcdefghij')).toBe('OLAK5uy_abcdefghij');
+  expect(parsePlaylistId(' PLabc123DEF456 ')).toBe('PLabc123DEF456');
+  expect(parsePlaylistId('https://youtube.com/watch?v=aaaaaaaaaaa')).toBeNull();
+  expect(parsePlaylistId('https://example.com/?list=PLabc123DEF456')).toBeNull();
+  expect(parsePlaylistId('lofi beats')).toBeNull();
+});
+
+function setInput(input, value) {
+  const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+  act(() => {
+    setter.call(input, value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
+test('playlists: paste a link, name it, rename, play it, and it is remembered', async () => {
+  mockHasKey = true;
+  mockPlaylistTracks.mockResolvedValue([A, B, C]);
+  const first = mount();
+  const tab = [...first.el.querySelectorAll('[role="tab"]')].find((t) => t.textContent.startsWith('Playlists'));
+  act(() => tab.click());
+
+  const urlInput = first.el.querySelector('input[aria-label="Playlist link"]');
+  const nameInput = first.el.querySelector('input[aria-label="Playlist name"]');
+  const form = first.el.querySelector('form[aria-label="Save a playlist"]');
+
+  // Not a playlist link → explained, nothing saved
+  setInput(urlInput, 'https://youtube.com/watch?v=aaaaaaaaaaa');
+  act(() => form.requestSubmit());
+  expect(first.el.textContent).toContain('list=');
+  expect(api.playlists).toEqual([]);
+
+  setInput(urlInput, 'https://www.youtube.com/playlist?list=PLfocus1234567');
+  setInput(nameInput, 'Morning focus');
+  await act(async () => form.requestSubmit());
+  await flush();
+  expect(api.playlists.map((p) => [p.listId, p.name])).toEqual([['PLfocus1234567', 'Morning focus']]);
+  expect(first.el.textContent).toContain('Morning focus');
+
+  // Same playlist again → rejected as a duplicate
+  setInput(urlInput, 'https://youtube.com/watch?v=bbbbbbbbbbb&list=PLfocus1234567');
+  await act(async () => form.requestSubmit());
+  expect(first.el.textContent).toContain('Already saved as “Morning focus”');
+  expect(api.playlists).toHaveLength(1);
+
+  act(() => api.renamePlaylist('PLfocus1234567', '  Deep work  '));
+  expect(api.playlists[0].name).toBe('Deep work');
+  act(() => api.renamePlaylist('PLfocus1234567', '   ')); // blank names are ignored
+  expect(api.playlists[0].name).toBe('Deep work');
+
+  // Playing it loads the songs as the queue
+  const playBtn = first.el.querySelector('button[aria-label="Play Deep work"]');
+  await act(async () => playBtn.click());
+  await flush();
+  expect(mockPlaylistTracks).toHaveBeenCalledWith('PLfocus1234567');
+  expect(api.queue.map((t) => t.id)).toEqual([A.id, B.id, C.id]);
+  expect(api.current.id).toBe(A.id);
+  first.unmount();
+
+  const saved = JSON.parse(localStorage.getItem('workly-music:u1'));
+  expect(saved.playlists[0]).toMatchObject({ listId: 'PLfocus1234567', name: 'Deep work', title: 'Deep Focus', count: 3 });
+
+  mount();
+  expect(api.playlists[0].name).toBe('Deep work');
+  act(() => api.removePlaylist('PLfocus1234567'));
+  expect(api.playlists).toEqual([]);
 });

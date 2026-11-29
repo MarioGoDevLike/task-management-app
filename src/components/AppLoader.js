@@ -12,6 +12,7 @@
  */
 import React from 'react';
 import styled, { css, keyframes } from 'styled-components';
+import Logo from './Logo';
 
 const spin = keyframes`
   to { transform: rotate(360deg); }
@@ -818,6 +819,214 @@ export function PageSkeleton({ path }) {
   }
 }
 
+/* ---------------------------------------------------------------- support */
+
+// Mirrors SupportPage: greeting, numbered request form, "My requests" card.
+const SupportGrid = styled.div`
+  ${motion}
+  padding: 24px 20px 40px;
+  max-width: 1180px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  grid-template-areas:
+    'hero hero'
+    'form list';
+  gap: 20px;
+  align-items: start;
+
+  @media (max-width: 960px) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'hero' 'form' 'list';
+  }
+  @media (max-width: 768px) {
+    padding: 16px 12px 32px;
+    gap: 14px;
+  }
+`;
+
+const SupportCard = styled.div`
+  grid-area: ${(p) => p.$area};
+  background: var(--wp-surface);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
+  border: 1px solid var(--wp-border);
+  border-radius: var(--wp-radius-lg);
+  min-width: 0;
+  overflow: hidden;
+`;
+
+const FieldBox = styled.div`
+  height: ${(p) => p.$h};
+  border: 1px solid var(--wp-input-border);
+  border-radius: 10px;
+  background: var(--wp-input-bg);
+  padding: 12px;
+`;
+
+const SectionRow = styled.div`
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  column-gap: 14px;
+  padding-bottom: 22px;
+
+  @media (max-width: 520px) {
+    grid-template-columns: 24px minmax(0, 1fr);
+    column-gap: 10px;
+  }
+`;
+
+const TicketLine = styled(Stack)`
+  padding: 12px 0;
+`;
+
+const TICKET_WIDTHS = ['72%', '58%', '80%', '64%'];
+
+/** Rows of the "My requests" list. */
+export function SupportTicketsSkeleton({ rows = 3 }) {
+  return (
+    <Stack $gap="0" {...status('Loading your requests')}>
+      {Array.from({ length: rows }, (_, i) => (
+        <TicketLine key={i} $gap="8px">
+          <Row style={{ justifyContent: 'space-between' }}>
+            <Stack $grow>
+              <Bone $h="12px" $w={pick(TICKET_WIDTHS, i)} />
+            </Stack>
+            <Bone $h="20px" $w="74px" $r="999px" />
+          </Row>
+          <Bone $h="9px" $w="38%" />
+        </TicketLine>
+      ))}
+    </Stack>
+  );
+}
+
+function SectionSkeleton({ titleW, helpW, children }) {
+  return (
+    <SectionRow>
+      <Bone $w="28px" $h="28px" $r="50%" />
+      <Stack $gap="10px">
+        <Stack $gap="6px" style={{ minHeight: 28, justifyContent: 'center' }}>
+          <Bone $h="12px" $w={titleW} />
+          <Bone $h="9px" $w={helpW} />
+        </Stack>
+        {children}
+      </Stack>
+    </SectionRow>
+  );
+}
+
+/** Whole support page: greeting, request form, my requests. */
+export function SupportPageSkeleton() {
+  return (
+    <SupportGrid {...status('Loading support')}>
+      <Row style={{ gridArea: 'hero', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap' }}>
+        <Stack $gap="10px">
+          <Bone $h="22px" $w="300px" $r="6px" />
+          <Bone $h="11px" $w="260px" />
+        </Stack>
+      </Row>
+
+      <SupportCard $area="form">
+        <Stack $gap="8px" style={{ padding: '18px 20px 0' }}>
+          <Bone $h="13px" $w="110px" />
+          <Bone $h="10px" $w="260px" />
+        </Stack>
+        <div style={{ padding: '18px 20px 4px' }}>
+          <SectionSkeleton titleW="140px" helpW="210px">
+            <FieldBox $h="40px" />
+          </SectionSkeleton>
+          <SectionSkeleton titleW="130px" helpW="78%">
+            <FieldBox $h="120px">
+              <Bone $h="9px" $w="48%" />
+            </FieldBox>
+            <FieldBox $h="42px" style={{ borderStyle: 'dashed', padding: '9px 12px' }}>
+              <Row>
+                <Bone $w="22px" $h="22px" $r="6px" />
+                <Bone $h="9px" $w="140px" />
+              </Row>
+            </FieldBox>
+            <FieldBox $h="44px" style={{ borderStyle: 'dashed', background: 'transparent', padding: '16px 14px' }}>
+              <Bone $h="10px" $w="90px" />
+            </FieldBox>
+          </SectionSkeleton>
+        </div>
+        <Row
+          style={{
+            justifyContent: 'space-between',
+            padding: '14px 20px',
+            borderTop: '1px solid var(--wp-border)',
+            background: 'var(--wp-surface-2)',
+          }}
+        >
+          <Bone $h="9px" $w="200px" />
+          <Bone $h="38px" $w="138px" $r="10px" />
+        </Row>
+      </SupportCard>
+
+      <SupportCard $area="list">
+        <Stack $gap="12px" style={{ padding: '18px 20px 12px' }}>
+          <Bone $w="104px" $h="13px" />
+          <Bone $h="34px" $r="10px" />
+        </Stack>
+        <div style={{ padding: '0 20px 14px' }}>
+          <SupportTicketsSkeleton />
+        </div>
+      </SupportCard>
+    </SupportGrid>
+  );
+}
+
+// Mirrors ClientSupportShell's header. Chrome is static: real logo, no pulse.
+const SupportHeader = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--wp-border);
+  background: var(--wp-surface);
+  backdrop-filter: var(--wp-glass-blur);
+  -webkit-backdrop-filter: var(--wp-glass-blur);
+
+  .divider {
+    width: 1px;
+    height: 18px;
+    background: var(--wp-border);
+  }
+  .section {
+    font-weight: 600;
+    font-size: 13px;
+    color: var(--wp-text-muted);
+  }
+  .chip {
+    height: 32px;
+    border: 1px solid var(--wp-border);
+    border-radius: var(--wp-radius);
+    background: var(--wp-surface);
+  }
+
+  @media (max-width: 520px) {
+    padding: 10px 12px;
+  }
+`;
+
+/** Full-screen client view: header + support page. */
+export function SupportShellSkeleton() {
+  return (
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+      <SupportHeader>
+        <Logo size={26} />
+        <span className="divider" aria-hidden />
+        <span className="section">Support</span>
+        <span style={{ flex: 1 }} />
+        <span className="chip" style={{ width: 32 }} />
+        <span className="chip" style={{ width: 92 }} />
+      </SupportHeader>
+      <SupportPageSkeleton />
+    </div>
+  );
+}
+
 /* --------------------------------------------------------------- app boot */
 
 const Shell = styled.div`
@@ -867,22 +1076,28 @@ const ShellMain = styled.div`
   }
 `;
 
-function readSignedInHint() {
+/** The cached profile from the last session, or null. */
+function readCachedUser() {
   try {
-    return Boolean(localStorage.getItem('user'));
+    return JSON.parse(localStorage.getItem('user') || 'null');
   } catch {
-    return false;
+    return null;
   }
 }
 
 /**
  * Shown while the session resolves. Returning users (a cached profile exists)
- * see the app frame they are about to land in; first-time visitors get a plain
+ * see the frame they are about to land in: client accounts get the support
+ * view, everyone else the workspace. First-time visitors get a plain
  * background, so the login page never follows a fake app frame.
  */
 export function AppBootSkeleton() {
-  if (!readSignedInHint()) {
+  const cached = readCachedUser();
+  if (!cached) {
     return <Shell {...status('Loading')} />;
+  }
+  if (cached.roles?.includes('client')) {
+    return <SupportShellSkeleton />;
   }
   return <AppShellSkeleton path={window.location.pathname} />;
 }

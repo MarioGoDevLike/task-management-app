@@ -42,6 +42,19 @@ export function parseYouTubeId(input = '') {
   return null;
 }
 
+/** Pulls a playlist id out of a pasted YouTube link (the `list` param), or accepts a bare id. */
+export function parsePlaylistId(input = '') {
+  const raw = input.trim();
+  try {
+    const url = new URL(raw);
+    const host = url.hostname.replace(/^(www|m|music)\./, '');
+    if (host === 'youtube.com' || host === 'youtu.be') return url.searchParams.get('list') || null;
+    return null;
+  } catch {
+    return /^(PL|OL|UU|FL|LL)[\w-]{10,}$/.test(raw) ? raw : null;
+  }
+}
+
 async function call(path, params, signal) {
   const qs = new URLSearchParams({ ...params, key: API_KEY });
   const res = await fetch(`${API}/${path}?${qs}`, { signal });
@@ -50,6 +63,9 @@ async function call(path, params, signal) {
     const reason = body?.error?.errors?.[0]?.reason;
     if (reason === 'quotaExceeded' || reason === 'dailyLimitExceeded') {
       throw new Error("Today's YouTube search limit is used up. It resets at midnight Pacific time.");
+    }
+    if (reason === 'playlistNotFound' || reason === 'playlistItemsNotAccessible') {
+      throw new Error("That playlist couldn't be opened. It may be private, deleted, or a YouTube Mix — use a public or unlisted playlist.");
     }
     if (res.status === 400 || res.status === 403) {
       throw new Error('YouTube rejected the API key. Check that YouTube Data API v3 is enabled for it.');
@@ -89,6 +105,46 @@ export async function searchYouTube(query, signal) {
   );
   const ids = (data.items || []).map((i) => i.id?.videoId).filter(Boolean);
   return fetchVideos(ids, signal);
+}
+
+const MAX_PLAYLIST_TRACKS = 200;
+
+/** Title and cover of a playlist (1 quota unit). */
+export async function fetchPlaylistInfo(listId, signal) {
+  const data = await call('playlists', { part: 'snippet,contentDetails', id: listId }, signal);
+  const p = data.items?.[0];
+  if (!p) {
+    throw new Error("That playlist couldn't be opened. It may be private, deleted, or a YouTube Mix — use a public or unlisted playlist.");
+  }
+  const thumbs = p.snippet?.thumbnails || {};
+  return {
+    title: decodeEntities(p.snippet?.title) || 'Untitled playlist',
+    channel: decodeEntities(p.snippet?.channelTitle),
+    thumb: thumbs.medium?.url || thumbs.default?.url || '',
+    count: p.contentDetails?.itemCount || 0,
+  };
+}
+
+/** Playable tracks of a playlist, in order (≈2 quota units per 50 tracks, capped at 200 tracks). */
+export async function fetchPlaylistTracks(listId, signal) {
+  const ids = [];
+  let pageToken;
+  do {
+    // eslint-disable-next-line no-await-in-loop
+    const data = await call(
+      'playlistItems',
+      { part: 'contentDetails', playlistId: listId, maxResults: '50', ...(pageToken ? { pageToken } : {}) },
+      signal
+    );
+    (data.items || []).forEach((i) => i.contentDetails?.videoId && ids.push(i.contentDetails.videoId));
+    pageToken = data.nextPageToken;
+  } while (pageToken && ids.length < MAX_PLAYLIST_TRACKS);
+
+  const unique = [...new Set(ids)].slice(0, MAX_PLAYLIST_TRACKS);
+  const chunks = [];
+  for (let i = 0; i < unique.length; i += 50) chunks.push(unique.slice(i, i + 50));
+  const pages = await Promise.all(chunks.map((c) => fetchVideos(c, signal)));
+  return pages.flat();
 }
 
 let apiPromise = null;
