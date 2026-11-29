@@ -1,5 +1,5 @@
 /*
- * WorkPilot design tokens — glass edition.
+ * Workly design tokens — glass edition.
  * Surfaces are translucent frosted panes floating over a slow aurora field
  * (see .wp-aurora below). Every component reads these variables, so this file
  * is the theme. Components that are a "pane" add

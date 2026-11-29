@@ -6,11 +6,14 @@ import {
   firebaseKanbanApi,
   firebaseProjectsApi,
   firebaseCommentsApi,
+  firebaseSupportApi,
+  SUPPORT_MAX_STEPS,
+  SUPPORT_MAX_IMAGES_PER_STEP,
   DEFAULT_KANBAN_COLUMNS,
   normalizeKanbanColumns,
 } from './firebaseBackend';
 
-export { DEFAULT_KANBAN_COLUMNS, normalizeKanbanColumns };
+export { DEFAULT_KANBAN_COLUMNS, normalizeKanbanColumns, SUPPORT_MAX_STEPS, SUPPORT_MAX_IMAGES_PER_STEP };
 
 export const authAPI = {
   register: (userData) => firebaseAuthApi.register(userData),
@@ -70,6 +73,12 @@ export const commentsAPI = {
   listMentionCandidates: (taskId) => firebaseCommentsApi.listMentionCandidates(taskId),
   addComment: (taskId, body) => firebaseCommentsApi.addComment(taskId, body),
   deleteComment: (taskId, commentId) => firebaseCommentsApi.deleteComment(taskId, commentId),
+};
+
+export const supportAPI = {
+  listProjects: () => firebaseSupportApi.listProjects(),
+  createTicket: (body) => firebaseSupportApi.createTicket(body),
+  listMyTickets: () => firebaseSupportApi.listMyTickets(),
 };
 
 export async function healthCheck() {

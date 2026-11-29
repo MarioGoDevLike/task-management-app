@@ -1,9 +1,58 @@
 rules_version = '2';
-// Tighten these before production: restrict by role, collection paths, and field validation.
+// Client accounts (roles contains 'client') may only file and read their own
+// support tickets. Everyone else signed in keeps full access, as before.
+// TODO: tighten staff access by role too (e.g. only admins may change roles).
 service cloud.firestore {
   match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isClient() {
+      let path = /databases/$(database)/documents/users/$(request.auth.uid);
+      return exists(path) && get(path).data.get('roles', []).hasAny(['client']);
+    }
+
+    function isStaff() {
+      return signedIn() && !isClient();
+    }
+
+    // Staff: unchanged full access.
     match /{document=**} {
-      allow read, write: if request.auth != null;
+      allow read, write: if isStaff();
+    }
+
+    // Clients: own profile; may only touch login bookkeeping fields (never roles).
+    match /users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow update: if signedIn() && request.auth.uid == uid && isClient()
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['lastLogin', 'mustChangePassword', 'passwordChangedAt']);
+    }
+
+    // Clients: read-only lookups the app needs at sign-in and on /support.
+    match /teams/{id} {
+      allow read: if signedIn();
+    }
+    match /appConfig/{id} {
+      allow read: if signedIn();
+    }
+    match /projects/{id} {
+      allow read: if signedIn();
+    }
+
+    // Clients: create support tickets and read only their own. Tickets must go to
+    // the client's assigned support project and be assigned to its owner.
+    match /tasks/{taskId} {
+      allow read: if signedIn() && resource.data.get('requesterId', null) == request.auth.uid;
+      allow create: if signedIn() && isClient()
+        && request.resource.data.requesterId == request.auth.uid
+        && request.resource.data.source == 'support'
+        && request.resource.data.projectId
+             == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('supportProjectId', '')
+        && request.resource.data.userId
+             == get(/databases/$(database)/documents/projects/$(request.resource.data.projectId)).data.ownerId
+        && request.resource.data.assigneeIds == [request.resource.data.userId];
     }
   }
 }

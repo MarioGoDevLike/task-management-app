@@ -138,14 +138,14 @@ function createMenu() {
       label: 'Help',
       submenu: [
         {
-          label: 'About WorkPilot',
+          label: 'About Workly',
           click: () => {
             // Show about dialog
             const { dialog } = require('electron');
             dialog.showMessageBox(mainWindow, {
               type: 'info',
-              title: 'About WorkPilot',
-              message: 'WorkPilot Desktop App',
+              title: 'About Workly',
+              message: 'Workly Desktop App',
               detail: 'A beautiful and productive work management application built with Electron and React.'
             });
           }

@@ -102,6 +102,8 @@ export const TasksProvider = ({ children }) => {
   const q2Ref = useRef(new Map());
   const hydrateSeq = useRef(0);
   const uid = user?._id || user?.id;
+  // Client accounts have no workspace tasks (their tickets load on /support).
+  const isClientAccount = !!user?.roles?.includes('client');
 
   const applyMergedTasks = useCallback(async () => {
     const m = new Map();
@@ -116,7 +118,7 @@ export const TasksProvider = ({ children }) => {
 
   useEffect(() => {
     userProfileCache.clear();
-    if (!isAuthenticated || !uid) {
+    if (!isAuthenticated || !uid || isClientAccount) {
       setTasks([]);
       setIsLoading(false);
       q1Ref.current = new Map();
@@ -171,7 +173,7 @@ export const TasksProvider = ({ children }) => {
       unsub1();
       unsub2();
     };
-  }, [isAuthenticated, uid, applyMergedTasks]);
+  }, [isAuthenticated, uid, isClientAccount, applyMergedTasks]);
 
   const refreshTasks = useCallback(async () => {
     if (!isAuthenticated) return;

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import styled from 'styled-components';
+import Logo from './Logo';
 import { useForm } from 'react-hook-form';
 import { authAPI } from '../services/api';
 import { toast } from 'react-hot-toast';
@@ -123,20 +124,6 @@ const BrandPanel = styled.aside`
     font-size: 12px;
     color: #737c89;
   }
-`;
-
-const LogoMark = styled.div`
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
-  background: linear-gradient(135deg, #6f9bff 0%, #4a6cf7 45%, #8b5cf6 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 8px 20px -6px rgba(91, 120, 255, 0.7);
-  color: #fff;
-  display: grid;
-  place-items: center;
-  font-family: var(--wp-font-mono);
-  font-weight: 700;
-  font-size: 13px;
 `;
 
 const FormPanel = styled.main`
@@ -265,13 +252,47 @@ const Button = styled.button`
   }
 `;
 
+const REMEMBER_KEY = 'workpilot-remember-me';
+
+function readRememberMe() {
+  try {
+    return localStorage.getItem(REMEMBER_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+const Remember = styled.label`
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--wp-text-muted);
+  cursor: pointer;
+  user-select: none;
+
+  input {
+    width: 15px;
+    height: 15px;
+    accent-color: var(--wp-primary);
+    cursor: pointer;
+  }
+`;
+
 const LoginPage = ({ onLogin }) => {
   const [isLoading, setIsLoading] = useState(false);
-  const { register, handleSubmit, formState: { errors } } = useForm();
+  const { register, handleSubmit, formState: { errors } } = useForm({
+    defaultValues: { rememberMe: readRememberMe() },
+  });
 
   const onSubmit = async (data) => {
     setIsLoading(true);
     try {
+      try {
+        localStorage.setItem(REMEMBER_KEY, data.rememberMe ? '1' : '0');
+      } catch {
+        /* storage unavailable: the choice just isn't remembered next time */
+      }
       const response = await authAPI.login(data);
       const { token, user } = response.data;
       localStorage.setItem('token', token);
@@ -290,8 +311,7 @@ const LoginPage = ({ onLogin }) => {
     <Container>
       <BrandPanel aria-hidden>
         <div className="brand">
-          <LogoMark>WP</LogoMark>
-          WorkPilot
+          <Logo size={34} tone="light" />
         </div>
         <div>
           <h2>Engineering work, planned and delivered.</h2>
@@ -302,7 +322,7 @@ const LoginPage = ({ onLogin }) => {
             <li>Role-based access for teams and admins</li>
           </ul>
         </div>
-        <div className="foot">© {new Date().getFullYear()} WorkPilot</div>
+        <div className="foot">© {new Date().getFullYear()} Workly</div>
       </BrandPanel>
 
       <FormPanel>
@@ -311,7 +331,7 @@ const LoginPage = ({ onLogin }) => {
         </TopBar>
         <FormInner>
           <div className="mobile-brand">
-            <LogoMark aria-hidden>WP</LogoMark>
+            <Logo size={32} />
           </div>
           <h1>Sign in</h1>
           <p className="lead">Use your company account to access the workspace.</p>
@@ -350,6 +370,11 @@ const LoginPage = ({ onLogin }) => {
               />
               {errors.password && <ErrorMessage id="password-error" role="alert">{errors.password.message}</ErrorMessage>}
             </FormGroup>
+
+            <Remember>
+              <input type="checkbox" {...register('rememberMe')} />
+              Remember me
+            </Remember>
 
             <Button type="submit" disabled={isLoading}>
               {isLoading ? <InlineLoader message="Signing in" /> : 'Sign in'}

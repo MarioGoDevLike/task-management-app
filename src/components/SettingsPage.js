@@ -7,6 +7,7 @@ import {
   Users,
   ShieldCheck,
   Crown,
+  LifeBuoy,
   ClipboardList,
   Activity,
   Loader2,
@@ -25,7 +26,7 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { adminAPI, teamsAPI, kanbanAPI, DEFAULT_KANBAN_COLUMNS, normalizeKanbanColumns } from '../services/api';
+import { adminAPI, teamsAPI, kanbanAPI, supportAPI, DEFAULT_KANBAN_COLUMNS, normalizeKanbanColumns } from '../services/api';
 
 const PageWrapper = styled.div`
   min-height: 100%;
@@ -888,6 +889,7 @@ const rolePalette = {
   admin: { bg: 'rgba(37, 99, 235, 0.12)', color: 'var(--wp-primary-hover)', icon: <Crown size={14} /> },
   manager: { bg: 'rgba(16, 185, 129, 0.14)', color: 'var(--wp-success)', icon: <ClipboardList size={14} /> },
   member: { bg: 'rgba(99, 102, 241, 0.1)', color: '#4338ca', icon: <Users size={14} /> },
+  client: { bg: 'rgba(245, 158, 11, 0.14)', color: 'var(--wp-warning)', icon: <LifeBuoy size={14} /> },
 };
 
 const roleOptions = [
@@ -905,6 +907,11 @@ const roleOptions = [
     value: 'member',
     label: 'Member',
     description: 'Standard workspace access for task collaborators.'
+  },
+  {
+    value: 'client',
+    label: 'Client',
+    description: 'Can only open the Support page to send requests. Cannot be combined with other roles.'
   }
 ];
 
@@ -936,6 +943,20 @@ const SettingsPage = () => {
   });
   const [teams, setTeams] = useState([]);
   const [isLoadingTeams, setIsLoadingTeams] = useState(false);
+  const [supportProjects, setSupportProjects] = useState(null);
+  const newUserIsClient = newUserForm.roles.includes('client');
+
+  // Client accounts need a support project; load the list the first time one is picked.
+  useEffect(() => {
+    if (!showCreateUserModal || !newUserIsClient || supportProjects) return;
+    supportAPI
+      .listProjects()
+      .then((res) => setSupportProjects(res.data.projects || []))
+      .catch(() => {
+        setSupportProjects([]);
+        toast.error('Could not load projects.');
+      });
+  }, [showCreateUserModal, newUserIsClient, supportProjects]);
   const [availablePermissions, setAvailablePermissions] = useState([]);
   const [showCreateTeamModal, setShowCreateTeamModal] = useState(false);
   const [editingTeam, setEditingTeam] = useState(null);
@@ -1213,6 +1234,11 @@ const SettingsPage = () => {
       return;
     }
 
+    if (newUserIsClient && !newUserForm.supportProjectId) {
+      toast.error('Choose the project this client\'s support tickets go to.');
+      return;
+    }
+
     setIsCreatingUser(true);
     try {
       if (editingUser) {
@@ -1223,6 +1249,7 @@ const SettingsPage = () => {
           email: newUserForm.email.trim().toLowerCase(),
           roles: newUserForm.roles,
           teams: newUserForm.teams,
+          ...(newUserIsClient ? { supportProjectId: newUserForm.supportProjectId } : {}),
         };
         
         // Only include password if it's been changed
@@ -1243,6 +1270,7 @@ const SettingsPage = () => {
           password: newUserForm.password,
           roles: newUserForm.roles,
           teams: newUserForm.teams,
+          ...(newUserIsClient ? { supportProjectId: newUserForm.supportProjectId } : {}),
         });
 
         const newUser = response.data.user;
@@ -1288,6 +1316,7 @@ const SettingsPage = () => {
       password: '', // Don't pre-fill password
       roles: user.roles || ['member'],
       teams: user.teams ? user.teams.map(t => t._id || t) : [],
+      supportProjectId: user.supportProjectId || '',
     });
     setShowCreateUserModal(true);
   };
@@ -1333,12 +1362,12 @@ const SettingsPage = () => {
         toast.error('At least one role must be selected.');
         return prev;
       }
-      return {
-        ...prev,
-        roles: hasRole
-          ? prev.roles.filter(r => r !== role)
-          : [...prev.roles, role],
-      };
+      // Client is exclusive: picking it clears staff roles, and vice versa.
+      let roles;
+      if (hasRole) roles = prev.roles.filter(r => r !== role);
+      else if (role === 'client') roles = ['client'];
+      else roles = [...prev.roles.filter(r => r !== 'client'), role];
+      return { ...prev, roles };
     });
   };
 
@@ -2194,6 +2223,29 @@ const SettingsPage = () => {
                   ))}
                 </RoleCheckboxGroup>
               </FormGroup>
+              {newUserIsClient && (
+                <FormGroup>
+                  <label htmlFor="support-project">Support project *</label>
+                  <select
+                    id="support-project"
+                    value={newUserForm.supportProjectId || ''}
+                    onChange={(e) => setNewUserForm(prev => ({ ...prev, supportProjectId: e.target.value }))}
+                    disabled={isCreatingUser || !supportProjects}
+                    required
+                  >
+                    <option value="">
+                      {supportProjects ? 'Choose a project' : 'Loading projects…'}
+                    </option>
+                    {(supportProjects || []).map(p => (
+                      <option key={p.id} value={p.id}>{p.name}</option>
+                    ))}
+                  </select>
+                  <small style={{ color: 'var(--wp-text-muted)', fontSize: '12px' }}>
+                    Every support ticket this client sends becomes tasks in this project.
+                  </small>
+                </FormGroup>
+              )}
+              {!newUserIsClient && (
               <FormGroup>
                 <label>Teams</label>
                 <RoleCheckboxGroup>
@@ -2226,6 +2278,7 @@ const SettingsPage = () => {
                   )}
                 </RoleCheckboxGroup>
               </FormGroup>
+              )}
               <ModalActions>
                 <ModalButton
                   type="button"

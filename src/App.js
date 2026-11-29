@@ -1,4 +1,4 @@
-import React, { lazy } from 'react';
+import React, { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
@@ -11,6 +11,7 @@ import ForceChangePasswordPage from './components/ForceChangePasswordPage';
 import ProtectedRoute from './components/ProtectedRoute';
 import DashboardLayout from './components/DashboardLayout';
 import { AppBootSkeleton } from './components/AppLoader';
+import { isClient } from './utils/permissions';
 
 // Pages are split into their own chunks; DashboardLayout provides the Suspense boundary.
 const MyWorkPage = lazy(() => import('./components/MyWorkPage'));
@@ -19,6 +20,8 @@ const ProjectsPage = lazy(() => import('./components/ProjectsPage'));
 const CalendarPage = lazy(() => import('./components/CalendarPage'));
 const SettingsPage = lazy(() => import('./components/SettingsPage'));
 const AdminDashboard = lazy(() => import('./components/AdminDashboard'));
+const MusicPage = lazy(() => import('./components/MusicPage'));
+const ClientSupportShell = lazy(() => import('./components/ClientSupportShell'));
 
 const AppContent = () => {
   const { isAuthenticated, isLoading, login, user } = useAuth();
@@ -41,6 +44,20 @@ const AppContent = () => {
     );
   }
 
+  // Client accounts get a full-screen Support view: no sidebar or workspace UI.
+  if (isClient(user)) {
+    return (
+      <ProtectedRoute>
+        <Suspense fallback={<AppBootSkeleton />}>
+          <Routes>
+            <Route path="/support" element={<ClientSupportShell />} />
+            <Route path="*" element={<Navigate to="/support" replace />} />
+          </Routes>
+        </Suspense>
+      </ProtectedRoute>
+    );
+  }
+
   return (
     <ProtectedRoute>
       <Routes>
@@ -49,6 +66,7 @@ const AppContent = () => {
           <Route path="/tasks" element={<TaskManagement />} />
           <Route path="/projects" element={<ProjectsPage />} />
           <Route path="/calendar" element={<CalendarPage />} />
+          <Route path="/music" element={<MusicPage />} />
           <Route path="/admin" element={<AdminDashboard />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />

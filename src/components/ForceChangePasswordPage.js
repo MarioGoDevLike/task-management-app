@@ -175,7 +175,7 @@ export default function ForceChangePasswordPage({ onComplete }) {
     try {
       const response = await authAPI.changePassword({ newPassword: data.newPassword });
       localStorage.setItem('user', JSON.stringify(response.data.user));
-      toast.success('Password updated. Welcome to WorkPilot!');
+      toast.success('Password updated. Welcome to Workly!');
       onComplete(response.data.user);
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to update password');

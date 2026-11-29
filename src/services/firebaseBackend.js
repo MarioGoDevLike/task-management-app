@@ -11,6 +11,7 @@ import {
   orderBy,
   onSnapshot,
   addDoc,
+  writeBatch,
   increment,
   serverTimestamp,
   getCountFromServer,
@@ -20,6 +21,9 @@ import {
   createUserWithEmailAndPassword,
   signOut,
   updatePassword,
+  setPersistence,
+  browserLocalPersistence,
+  browserSessionPersistence,
 } from 'firebase/auth';
 import { getDb, getFirebaseAuth, getFirebaseWebApiKey } from '../firebase/app';
 
@@ -67,8 +71,18 @@ function tsToIso(v) {
   return v;
 }
 
+/**
+ * A client account can only file support tickets, so the role is exclusive:
+ * mixing it with staff roles would grant workspace access.
+ */
+function normalizeRoles(roles) {
+  const list = Array.isArray(roles) && roles.length ? roles : ['member'];
+  return list.includes('client') ? ['client'] : list;
+}
+
 function computePermissions(profile, teamsById) {
   const roles = profile.roles || [];
+  if (roles.includes('client')) return [];
   if (roles.includes('admin')) {
     return [...AVAILABLE_PERMISSIONS];
   }
@@ -134,6 +148,7 @@ function userDocToAppUser(data, uid, teamsById) {
     permissions,
     lastLogin: tsToIso(data.lastLogin),
     mustChangePassword: !!data.mustChangePassword,
+    supportProjectId: data.supportProjectId || '',
   };
 }
 
@@ -174,6 +189,15 @@ async function requireAdmin() {
   const snap = await getDoc(doc(db, 'users', u.uid));
   const roles = snap.data()?.roles || [];
   if (!roles.includes('admin')) throw apiError('Forbidden', 403);
+  return u;
+}
+
+/** Support tickets are for client accounts; admins may use the page too. */
+async function requireSupportAccess() {
+  const u = await requireAuth();
+  const snap = await getDoc(doc(getDb(), 'users', u.uid));
+  const roles = snap.data()?.roles || [];
+  if (!roles.includes('client') && !roles.includes('admin')) throw apiError('Forbidden', 403);
   return u;
 }
 
@@ -351,9 +375,11 @@ async function ensureProjectAccess(projectId, uid) {
 }
 
 export const firebaseAuthApi = {
-  async login({ email, password }) {
+  async login({ email, password, rememberMe = true }) {
     try {
       const auth = getFirebaseAuth();
+      // Remember me keeps the session across restarts; otherwise it ends when the window closes.
+      await setPersistence(auth, rememberMe ? browserLocalPersistence : browserSessionPersistence);
       const cred = await signInWithEmailAndPassword(auth, email, password);
       const token = await cred.user.getIdToken();
       const user = await loadAppUserForAuth(cred.user);
@@ -898,6 +924,15 @@ async function userDocPublic(data, uid) {
   return userDocToAppUser(data, uid, teamsById);
 }
 
+/** A client must be linked to an existing project: their tickets are filed there. */
+async function assertSupportProject(projectId) {
+  const id = String(projectId || '').trim();
+  if (!id) throw apiError("Choose the project this client's support tickets go to", 400);
+  const snap = await getDoc(doc(getDb(), 'projects', id));
+  if (!snap.exists()) throw apiError('Support project not found', 404);
+  return id;
+}
+
 export const firebaseAdminApi = {
   async listUsers() {
       await requireAdmin();
@@ -912,6 +947,10 @@ export const firebaseAdminApi = {
       if (!password || password.length < 6) {
         throw apiError('Password must be at least 6 characters', 400);
       }
+      const roles = normalizeRoles(body.roles);
+      const isClientUser = roles.includes('client');
+      // Validate before creating the auth account so a bad project can't leave an orphan login.
+      const supportProjectId = isClientUser ? await assertSupportProject(body.supportProjectId) : '';
       let uid;
       try {
         uid = await authRestSignUp(email, password);
@@ -923,8 +962,11 @@ export const firebaseAdminApi = {
         email,
         firstName: body.firstName || '',
         lastName: body.lastName || '',
-        roles: body.roles?.length ? body.roles : ['member'],
-        teamIds: (body.teams || []).map((t) => (typeof t === 'string' ? t : t._id || t.id)),
+        roles,
+        teamIds: isClientUser
+          ? []
+          : (body.teams || []).map((t) => (typeof t === 'string' ? t : t._id || t.id)),
+        ...(isClientUser ? { supportProjectId } : {}),
         mustChangePassword: true,
         createdAt: serverTimestamp(),
       });
@@ -946,9 +988,20 @@ export const firebaseAdminApi = {
       const patch = {
         firstName: body.firstName,
         lastName: body.lastName,
-        roles: body.roles,
+        roles: body.roles === undefined ? undefined : normalizeRoles(body.roles),
       };
-      if (body.teams) {
+      const finalRoles = patch.roles || snap.data().roles || [];
+      if (finalRoles.includes('client')) {
+        if (body.supportProjectId !== undefined || !snap.data().supportProjectId) {
+          patch.supportProjectId = await assertSupportProject(body.supportProjectId);
+        }
+      } else if (snap.data().supportProjectId) {
+        patch.supportProjectId = '';
+      }
+      if (patch.roles?.includes('client')) {
+        patch.teamIds = [];
+        patch.directPermissions = [];
+      } else if (body.teams) {
         patch.teamIds = body.teams.map((t) => (typeof t === 'string' ? t : t._id || t.id));
       }
       if (body.email && body.email.trim().toLowerCase() !== snap.data().email) {
@@ -1111,4 +1164,206 @@ export const firebaseAdminApi = {
       const next = await getDoc(tref);
       return { data: await hydrateTaskDoc(taskId, next.data()) };
     },
+};
+
+/* ------------------------------------------------------------------ support */
+
+export const SUPPORT_MAX_STEPS = 20;
+export const SUPPORT_MAX_IMAGES_PER_STEP = 5;
+const SUPPORT_DESCRIPTION_MAX_BYTES = 900_000;
+
+function escapeHtml(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/** Plain text → Quill-compatible paragraphs (one <p> per line). */
+function textToParagraphs(text) {
+  return String(text)
+    .split(/\r?\n/)
+    .map((line) => `<p>${line.trim() ? escapeHtml(line) : '<br>'}</p>`)
+    .join('');
+}
+
+function isSafeImageDataUrl(v) {
+  return typeof v === 'string' && /^data:image\/(png|jpe?g|gif|webp|bmp);base64,[A-Za-z0-9+/=]+$/.test(v);
+}
+
+function firstLine(text) {
+  return String(text || '').split(/\r?\n/).map((l) => l.trim()).find(Boolean)?.slice(0, 120) || '';
+}
+
+function imagesHtml(images, alt) {
+  return images.map((src) => `<p><img src="${src}" alt="${alt}"></p>`).join('');
+}
+
+/** Task body: who asked, the request (text + photos), and, for a step task, that step. */
+function buildSupportTaskHtml({ requester, subject, description, images, step, index, total }) {
+  const who = escapeHtml(requester.fullName || requester.email || 'a user');
+  const email = requester.email && requester.fullName ? ` (${escapeHtml(requester.email)})` : '';
+  let html = `<p><strong>Support request from ${who}${email}</strong></p>`;
+  if (step) {
+    html += `<p><strong>Step ${index + 1} of ${total}</strong> of "${escapeHtml(subject)}"</p>`;
+    if (step.text) html += textToParagraphs(step.text);
+    html += imagesHtml(step.images, `Step ${index + 1} attachment`);
+    if (description || images.length) html += '<p><br></p><p><strong>Request details</strong></p>';
+  }
+  if (description) html += textToParagraphs(description);
+  html += imagesHtml(images, 'Request attachment');
+  return html;
+}
+
+/**
+ * Support tickets are stored as ordinary tasks owned by and assigned to the
+ * project owner, tagged with `source: 'support'` and the `requesterId`.
+ * The requester is deliberately NOT userId/assignee, so the ticket doesn't
+ * appear on their own board — they see it only on /support.
+ */
+export const firebaseSupportApi = {
+  /** Every project, for the ticket's project picker. */
+  async listProjects() {
+    await requireSupportAccess();
+    const snap = await getDocs(collection(getDb(), 'projects'));
+    const projects = snap.docs
+      .map((d) => projectDocToProject(d.id, d.data()))
+      .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+    return { data: { projects } };
+  },
+
+  /**
+   * Files a ticket into the requester's assigned support project.
+   * With steps, every step becomes its own task; without, one task holds the
+   * description. All tasks of a ticket share `supportTicketId`.
+   */
+  async createTicket(body) {
+    const u = await requireSupportAccess();
+    const db = getDb();
+    const subject = String(body?.subject || '').trim().slice(0, 140);
+    const description = String(body?.description || '').trim().slice(0, 20_000);
+    if (!subject) throw apiError('Tell us what you need help with', 400);
+
+    const descriptionImages = (Array.isArray(body?.images) ? body.images : []).slice(0, SUPPORT_MAX_IMAGES_PER_STEP);
+    const rawSteps = Array.isArray(body?.steps) ? body.steps : [];
+    if (rawSteps.length > SUPPORT_MAX_STEPS) {
+      throw apiError(`Up to ${SUPPORT_MAX_STEPS} steps per request`, 400);
+    }
+    const steps = rawSteps
+      .map((s) => ({
+        text: String(s?.text || '').trim().slice(0, 2000),
+        images: (Array.isArray(s?.images) ? s.images : []).slice(0, SUPPORT_MAX_IMAGES_PER_STEP),
+      }))
+      .filter((s) => s.text || s.images.length);
+    const allImages = [...descriptionImages, ...steps.flatMap((s) => s.images)];
+    if (allImages.some((src) => !isSafeImageDataUrl(src))) {
+      throw apiError('One of the attached images is not a supported format', 400);
+    }
+    if (!description && !descriptionImages.length && !steps.length) {
+      throw apiError('Add a description, a photo, or at least one step', 400);
+    }
+
+    const usnap = await getDoc(doc(db, 'users', u.uid));
+    const projectId = usnap.data()?.supportProjectId;
+    if (!projectId) {
+      throw apiError('Your account is not linked to a project yet. Please contact your administrator.', 400);
+    }
+    const psnap = await getDoc(doc(db, 'projects', projectId));
+    if (!psnap.exists()) {
+      throw apiError('Your support project no longer exists. Please contact your administrator.', 404);
+    }
+    const ownerId = psnap.data().ownerId;
+    if (!ownerId) throw apiError('This project has no owner to send the request to', 400);
+
+    const requester = await getUserMini(u.uid, {});
+    const intro = { requester, subject, description, images: descriptionImages };
+    const parts = steps.length
+      ? steps.map((step, i) => ({
+          title: firstLine(step.text) || `${subject} (step ${i + 1})`,
+          html: buildSupportTaskHtml({ ...intro, step, index: i, total: steps.length }),
+        }))
+      : [{ title: subject, html: buildSupportTaskHtml(intro) }];
+    if (parts.some((part) => new TextEncoder().encode(part.html).length > SUPPORT_DESCRIPTION_MAX_BYTES)) {
+      throw apiError('Request is too large. Remove some photos or use smaller ones.', 400);
+    }
+
+    const columns = await loadKanbanColumnsNormalized();
+    const ticketId = doc(collection(db, 'tasks')).id;
+    const batch = writeBatch(db);
+    parts.forEach((part, i) => {
+      batch.set(doc(collection(db, 'tasks')), {
+        title: part.title,
+        description: part.html,
+        status: columns[0]?.id || 'pending',
+        priority: 'medium',
+        dueDate: null,
+        projectId,
+        userId: ownerId,
+        assigneeIds: [ownerId],
+        source: 'support',
+        requesterId: u.uid,
+        supportTicketId: ticketId,
+        supportSubject: subject,
+        supportStep: i + 1,
+        supportStepCount: parts.length,
+        isArchived: false,
+        history: [
+          {
+            action: 'created',
+            actor: u.uid,
+            changes: { source: 'support', title: part.title },
+            timestamp: new Date().toISOString(),
+          },
+        ],
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    });
+    await batch.commit();
+    return { data: { ticket: { id: ticketId, taskCount: parts.length } } };
+  },
+
+  /** The current user's tickets: their tasks grouped by ticket, with progress. */
+  async listMyTickets() {
+    const u = await requireSupportAccess();
+    const db = getDb();
+    const [snap, columns, projSnap] = await Promise.all([
+      getDocs(query(collection(db, 'tasks'), where('requesterId', '==', u.uid))),
+      loadKanbanColumnsNormalized(),
+      getDocs(collection(db, 'projects')),
+    ]);
+    const colById = Object.fromEntries(columns.map((c) => [c.id, c]));
+    const projById = Object.fromEntries(projSnap.docs.map((d) => [d.id, d.data()]));
+    const groups = new Map();
+    snap.docs.forEach((d) => {
+      const t = d.data();
+      const key = t.supportTicketId || d.id;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(t);
+    });
+    const tickets = [...groups.entries()]
+      .map(([id, tasks]) => {
+        const first = tasks[0];
+        const proj = projById[first.projectId];
+        const done = tasks.filter((t) => colById[t.status]?.isDone || t.isArchived).length;
+        const col = colById[first.status];
+        const single = tasks.length === 1;
+        return {
+          id,
+          subject: first.supportSubject || first.title || '',
+          projectName: proj?.name || 'Deleted project',
+          projectColor: proj?.color || '#64748b',
+          stepCount: tasks.length,
+          doneCount: done,
+          status: single ? col?.label || first.status || 'Open' : `${done}/${tasks.length} done`,
+          statusColor: single ? col?.color : undefined,
+          isResolved: done === tasks.length,
+          createdAt: tsToIso(first.createdAt) || new Date().toISOString(),
+        };
+      })
+      .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+    return { data: { tickets } };
+  },
 };

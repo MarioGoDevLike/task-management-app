@@ -2,12 +2,15 @@ import React, { useState, useRef, useEffect, useCallback, Suspense } from 'react
 import { createPortal } from 'react-dom';
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import styled from 'styled-components';
+import { LogoMark } from './Logo';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { CommandPalette, useCommandPalette } from './CommandPalette';
 import CreateTaskModal from './CreateTaskModal';
 import { PageSkeleton } from './AppLoader';
 import { hasPermission } from '../utils/permissions';
+import { MusicProvider } from '../contexts/MusicContext';
+import MusicMiniPlayer from './MusicMiniPlayer';
 import {
   LayoutDashboard,
   ListTodo,
@@ -24,6 +27,7 @@ import {
   Sun,
   Moon,
   ChevronsUpDown,
+  Music2,
 } from 'lucide-react';
 
 const SIDEBAR_KEY = 'workpilot-sidebar-collapsed';
@@ -88,21 +92,6 @@ const Brand = styled.div`
     color: var(--wp-sidebar-text);
     white-space: nowrap;
   }
-`;
-
-const BrandMark = styled.div`
-  width: 28px;
-  height: 28px;
-  border-radius: var(--wp-radius);
-  background: linear-gradient(135deg, #6f9bff 0%, #4a6cf7 45%, #8b5cf6 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 6px 16px -4px rgba(91, 120, 255, 0.6);
-  color: #fff;
-  display: grid;
-  place-items: center;
-  font-family: var(--wp-font-mono);
-  font-weight: 700;
-  font-size: 12px;
-  flex-shrink: 0;
 `;
 
 const SidebarSearch = styled.button`
@@ -598,11 +587,12 @@ const PAGES = {
   '/tasks': { title: 'Tasks', sub: 'Plan, track and deliver project work' },
   '/projects': { title: 'Projects', sub: 'Portfolio, progress and ownership' },
   '/calendar': { title: 'Calendar', sub: 'Deadlines and meetings' },
+  '/music': { title: 'Music', sub: 'Search YouTube and keep it playing while you work' },
   '/admin': { title: 'Dashboard', sub: 'Team, roles and workload' },
   '/settings': { title: 'Settings', sub: 'Workspace configuration' },
 };
 
-const GOTO_KEYS = { m: '/', t: '/tasks', p: '/projects', c: '/calendar', d: '/admin', s: '/settings' };
+const GOTO_KEYS = { m: '/', t: '/tasks', p: '/projects', c: '/calendar', u: '/music', d: '/admin', s: '/settings' };
 
 function getInitials(user) {
   const name = user?.fullName || user?.email || '?';
@@ -644,7 +634,7 @@ const DashboardLayout = () => {
   const isAdmin = user?.roles?.includes('admin');
   const canOpenSettings = isAdmin || user?.permissions?.includes('kanban.manage');
   const canCreateTask = hasPermission(user, 'tasks.create');
-  const page = PAGES[location.pathname] || { title: 'WorkPilot', sub: '' };
+  const page = PAGES[location.pathname] || { title: 'Workly', sub: '' };
   const roleLabel = isAdmin ? 'Administrator' : user?.roles?.[0] || 'Member';
 
   const toggleCollapsed = () => {
@@ -698,6 +688,7 @@ const DashboardLayout = () => {
     '/tasks': true,
     '/projects': true,
     '/calendar': true,
+    '/music': true,
     '/admin': isAdmin,
     '/settings': canOpenSettings,
   };
@@ -739,20 +730,21 @@ const DashboardLayout = () => {
     >
       <Icon size={16} aria-hidden />
       <span className="nav-label">{label}</span>
-      <Kbd $dark className="nav-key">G {key}</Kbd>
+      {key && <Kbd $dark className="nav-key">G {key}</Kbd>}
     </StyledNavLink>
   );
 
   return (
+    <MusicProvider userKey={user?.id || user?._id || user?.email}>
     <LayoutWrapper>
       <SkipLink href="#main-content">Skip to main content</SkipLink>
       <SidebarOverlay $show={isSidebarOpen} onClick={closeSidebar} aria-label="Close navigation" />
       <Sidebar $open={isSidebarOpen} $collapsed={isCollapsed}>
         <Brand $collapsed={isCollapsed}>
-          <BrandMark>WP</BrandMark>
+          <LogoMark size={28} />
           {!isCollapsed && (
             <div>
-              <div className="name">WorkPilot</div>
+              <div className="name">Workly</div>
               <div className="sub">Engineering workspace</div>
             </div>
           )}
@@ -780,6 +772,7 @@ const DashboardLayout = () => {
           {navItem('/tasks', ListTodo, 'Tasks', 'T')}
           {navItem('/projects', FolderKanban, 'Projects', 'P')}
           {navItem('/calendar', CalendarDays, 'Calendar', 'C')}
+          {navItem('/music', Music2, 'Music', 'U')}
         </NavSection>
 
         {(isAdmin || canOpenSettings) && (
@@ -791,6 +784,7 @@ const DashboardLayout = () => {
         )}
 
         <SidebarFooter>
+          <MusicMiniPlayer collapsed={isCollapsed} onNavigate={closeSidebar} />
           <SidebarButton
             type="button"
             className="desktop-only"
@@ -895,6 +889,7 @@ const DashboardLayout = () => {
 
       {canCreateTask && <CreateTaskModal open={createOpen} onClose={() => setCreateOpen(false)} />}
     </LayoutWrapper>
+    </MusicProvider>
   );
 };
 
