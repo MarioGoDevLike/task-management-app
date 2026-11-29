@@ -1,1 +1,11 @@
 node_modules
+
+# Secrets: never commit real keys (copy .env.example to .env.local instead)
+.env
+.env.*
+!.env.example
+backend/.env
+
+# Build output
+/build
+/dist
