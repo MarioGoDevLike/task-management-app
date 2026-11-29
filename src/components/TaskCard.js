@@ -260,27 +260,41 @@ const Meta = styled.div`
   }
 `;
 
-/** Hover toolbar; always visible on touch devices where hover does not exist. */
+/**
+ * Hover toolbar. Floats over the card's top-right corner on an opaque,
+ * blurred surface so the title underneath never shows through it.
+ * Always visible (in flow) on touch devices where hover does not exist.
+ */
 export const HoverBar = styled.div`
   position: absolute;
   top: 6px;
   right: 6px;
+  z-index: 2;
   display: flex;
-  gap: 1px;
-  padding: 2px;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
   border-radius: var(--wp-radius);
-  background: var(--wp-surface);
-  border: 1px solid var(--wp-border);
-  box-shadow: var(--wp-shadow-sm);
+  background: var(--wp-surface-elevated);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  border: 1px solid var(--wp-border-strong);
+  box-shadow: var(--wp-shadow-md);
   opacity: 0;
+  transform: translateY(-2px) scale(0.98);
+  transform-origin: top right;
   pointer-events: none;
+  transition: opacity 0.14s ease, transform 0.14s ease;
 
   @media (hover: none) {
     position: static;
     opacity: 1;
+    transform: none;
     pointer-events: auto;
     align-self: flex-end;
     box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 `;
 

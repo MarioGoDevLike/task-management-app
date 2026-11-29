@@ -608,6 +608,7 @@ const KanbanTask = styled.article`
   &:hover .card-actions,
   &:focus-within .card-actions {
     opacity: 1;
+    transform: none;
     pointer-events: auto;
   }
 
