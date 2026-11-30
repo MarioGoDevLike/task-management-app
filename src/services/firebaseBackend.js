@@ -15,6 +15,8 @@ import {
   increment,
   serverTimestamp,
   getCountFromServer,
+  arrayUnion,
+  arrayRemove,
 } from 'firebase/firestore';
 import {
   signInWithEmailAndPassword,
@@ -26,6 +28,7 @@ import {
   browserSessionPersistence,
 } from 'firebase/auth';
 import { getDb, getFirebaseAuth, getFirebaseWebApiKey } from '../firebase/app';
+import { normalizeNoteTitle, validateNoteContent } from '../utils/notes';
 
 /** @type {string[]} */
 export const AVAILABLE_PERMISSIONS = [
@@ -845,6 +848,223 @@ export const firebaseCommentsApi = {
     await deleteDoc(cref);
     await updateDoc(doc(db, 'tasks', taskId), { commentCount: increment(-1) });
     return { data: { message: 'Comment deleted' } };
+  },
+};
+
+/*
+ * Notes belong to their owner, who can share them with teammates (people in
+ * one of the owner's teams) as viewers or editors. firestore.rules enforces the
+ * same access on the server.
+ *
+ *   sharedWith: uids who can read the note
+ *   editorIds:  the subset of sharedWith who can also change title and content
+ *   pinnedBy:   uids who pinned it; pins are personal
+ */
+
+const NOTE_ROLES = ['view', 'edit'];
+
+function noteDocToNote(id, data, uid) {
+  const sharedWith = data.sharedWith || [];
+  const editorIds = data.editorIds || [];
+  const isOwner = data.ownerId === uid;
+  return {
+    id,
+    ownerId: data.ownerId,
+    title: data.title || '',
+    content: data.content || '',
+    // `pinned` is the pre-sharing field, set only by owners.
+    pinned: (data.pinnedBy || []).includes(uid) || (isOwner && !!data.pinned),
+    role: isOwner ? 'owner' : editorIds.includes(uid) ? 'editor' : 'viewer',
+    sharedWith,
+    editorIds,
+    updatedBy: data.updatedBy || data.ownerId,
+    // Pending server timestamps are null locally; treat them as "now".
+    createdAt: tsToIso(data.createdAt) || new Date().toISOString(),
+    updatedAt: tsToIso(data.updatedAt) || new Date().toISOString(),
+  };
+}
+
+/** Loads a note the current user can see, with their role in it. */
+async function requireNoteAccess(noteId) {
+  const u = await requireAuth();
+  const ref = doc(getDb(), 'notes', noteId);
+  let snap;
+  try {
+    snap = await getDoc(ref);
+  } catch (err) {
+    if (err?.code === 'permission-denied') throw apiError('Note not found', 404);
+    throw err;
+  }
+  if (!snap.exists()) throw apiError('Note not found', 404);
+  const note = noteDocToNote(snap.id, snap.data(), u.uid);
+  if (note.role !== 'owner' && !note.sharedWith.includes(u.uid)) throw apiError('Note not found', 404);
+  return { u, ref, note };
+}
+
+function noteContentPatch(body) {
+  const patch = {};
+  if (body.title !== undefined) patch.title = normalizeNoteTitle(body.title);
+  if (body.content !== undefined) {
+    const content = String(body.content || '');
+    const err = validateNoteContent(content);
+    if (err) throw apiError(err, 413);
+    patch.content = content;
+  }
+  return patch;
+}
+
+/** The user's teammates: everyone sharing at least one team with them, except themselves. */
+async function listTeammates(uid) {
+  const db = getDb();
+  const me = await getDoc(doc(db, 'users', uid));
+  const teamIds = [...new Set(me.data()?.teamIds || [])];
+  if (!teamIds.length) return [];
+  const byId = new Map();
+  // array-contains-any accepts at most 30 values per query.
+  for (let i = 0; i < teamIds.length; i += 30) {
+    const snap = await getDocs(
+      query(collection(db, 'users'), where('teamIds', 'array-contains-any', teamIds.slice(i, i + 30)))
+    );
+    snap.forEach((d) => {
+      const data = d.data();
+      if (d.id === uid || data.disabled || (data.roles || []).includes('client')) return;
+      byId.set(d.id, {
+        id: d.id,
+        name: fullName(data.firstName, data.lastName, data.email),
+        email: data.email || '',
+      });
+    });
+  }
+  return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export const firebaseNotesApi = {
+  /**
+   * Live list of the user's own notes plus notes shared with them.
+   * Returns an unsubscribe function.
+   */
+  subscribeNotes(onChange, onError) {
+    const uid = getFirebaseAuth().currentUser?.uid;
+    if (!uid) {
+      onError?.(apiError('Unauthorized', 401));
+      return () => {};
+    }
+    const col = collection(getDb(), 'notes');
+    const parts = { own: null, shared: null };
+    const emit = () => {
+      if (!parts.own || !parts.shared) return; // wait until both queries have answered
+      const byId = new Map();
+      [...parts.own, ...parts.shared].forEach((n) => byId.set(n.id, n));
+      onChange([...byId.values()]);
+    };
+    const listen = (key, q) =>
+      onSnapshot(
+        q,
+        (snap) => {
+          parts[key] = snap.docs.map((d) => noteDocToNote(d.id, d.data({ serverTimestamps: 'estimate' }), uid));
+          emit();
+        },
+        (err) => onError?.(err)
+      );
+    const unsubs = [
+      listen('own', query(col, where('ownerId', '==', uid))),
+      listen('shared', query(col, where('sharedWith', 'array-contains', uid))),
+    ];
+    return () => unsubs.forEach((fn) => fn());
+  },
+
+  async createNote(body = {}) {
+    const u = await requireAuth();
+    const ref = doc(collection(getDb(), 'notes'));
+    const data = {
+      title: '',
+      content: '',
+      ...noteContentPatch(body),
+      ownerId: u.uid,
+      sharedWith: [],
+      editorIds: [],
+      pinnedBy: [],
+      updatedBy: u.uid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    await setDoc(ref, data);
+    // serverTimestamp() sentinels aren't readable locally; noteDocToNote maps null to "now".
+    return { data: { note: noteDocToNote(ref.id, { ...data, createdAt: null, updatedAt: null }, u.uid) } };
+  },
+
+  /** Title and/or content. Owners and editors only. */
+  async updateNote(id, body) {
+    const { u, ref, note } = await requireNoteAccess(id);
+    if (note.role === 'viewer') throw apiError('You can view this note but not edit it', 403);
+    const patch = noteContentPatch(body);
+    if (!Object.keys(patch).length) return { data: { id } };
+    await updateDoc(ref, { ...patch, updatedBy: u.uid, updatedAt: serverTimestamp() });
+    return { data: { id } };
+  },
+
+  /** Pins are personal, so anyone who can see a note may pin it for themselves. */
+  async setPinned(id, pinned) {
+    const { u, ref, note } = await requireNoteAccess(id);
+    const patch = { pinnedBy: pinned ? arrayUnion(u.uid) : arrayRemove(u.uid) };
+    if (note.role === 'owner') patch.pinned = false; // retire the pre-sharing field
+    await updateDoc(ref, patch);
+    return { data: { id } };
+  },
+
+  async listTeammates() {
+    const u = await requireAuth();
+    return { data: { users: await listTeammates(u.uid) } };
+  },
+
+  /** Display names for user ids (note owners, last editors). */
+  async getUserNames(ids) {
+    await requireAuth();
+    const cache = {};
+    const users = await Promise.all([...new Set(ids)].filter(Boolean).map((id) => getUserMini(id, cache)));
+    return { data: { users: users.map((x) => ({ id: x.id, name: x.fullName || x.email || 'Someone' })) } };
+  },
+
+  /**
+   * Owner only. Replaces who has access with `shares` ([{ userId, role }]);
+   * each person must be the owner's teammate.
+   */
+  async shareNote(id, shares) {
+    const { u, ref, note } = await requireNoteAccess(id);
+    if (note.role !== 'owner') throw apiError('Only the owner can change who has access', 403);
+    const allowed = new Set((await listTeammates(u.uid)).map((x) => x.id));
+    const roleById = new Map();
+    for (const s of Array.isArray(shares) ? shares : []) {
+      if (!s || !NOTE_ROLES.includes(s.role)) throw apiError('Invalid access level', 400);
+      // Someone already shared with may have left the team since; keeping them is fine.
+      if (!allowed.has(s.userId) && !note.sharedWith.includes(s.userId)) {
+        throw apiError('Notes can only be shared with people in your teams', 400);
+      }
+      roleById.set(s.userId, s.role);
+    }
+    const sharedWith = [...roleById.keys()];
+    const editorIds = sharedWith.filter((uid) => roleById.get(uid) === 'edit');
+    await updateDoc(ref, { sharedWith, editorIds });
+    return { data: { id, sharedWith, editorIds } };
+  },
+
+  /** A recipient removes a shared note from their own list. */
+  async leaveNote(id) {
+    const { u, ref, note } = await requireNoteAccess(id);
+    if (note.role === 'owner') throw apiError('Owners delete notes instead of leaving them', 400);
+    await updateDoc(ref, {
+      sharedWith: arrayRemove(u.uid),
+      editorIds: arrayRemove(u.uid),
+      pinnedBy: arrayRemove(u.uid),
+    });
+    return { data: { id } };
+  },
+
+  async deleteNote(id) {
+    const { ref, note } = await requireNoteAccess(id);
+    if (note.role !== 'owner') throw apiError('Only the owner can delete this note', 403);
+    await deleteDoc(ref);
+    return { data: { message: 'Note deleted' } };
   },
 };
 

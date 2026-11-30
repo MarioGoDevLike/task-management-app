@@ -7,6 +7,7 @@ import {
   firebaseProjectsApi,
   firebaseCommentsApi,
   firebaseSupportApi,
+  firebaseNotesApi,
   SUPPORT_MAX_STEPS,
   SUPPORT_MAX_IMAGES_PER_STEP,
   DEFAULT_KANBAN_COLUMNS,
@@ -79,6 +80,18 @@ export const supportAPI = {
   listProjects: () => firebaseSupportApi.listProjects(),
   createTicket: (body) => firebaseSupportApi.createTicket(body),
   listMyTickets: () => firebaseSupportApi.listMyTickets(),
+};
+
+export const notesAPI = {
+  subscribeNotes: (onChange, onError) => firebaseNotesApi.subscribeNotes(onChange, onError),
+  createNote: (body) => firebaseNotesApi.createNote(body),
+  updateNote: (id, body) => firebaseNotesApi.updateNote(id, body),
+  setPinned: (id, pinned) => firebaseNotesApi.setPinned(id, pinned),
+  shareNote: (id, shares) => firebaseNotesApi.shareNote(id, shares),
+  leaveNote: (id) => firebaseNotesApi.leaveNote(id),
+  deleteNote: (id) => firebaseNotesApi.deleteNote(id),
+  listTeammates: () => firebaseNotesApi.listTeammates(),
+  getUserNames: (ids) => firebaseNotesApi.getUserNames(ids),
 };
 
 export async function healthCheck() {

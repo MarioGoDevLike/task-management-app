@@ -17,9 +17,59 @@ service cloud.firestore {
       return signedIn() && !isClient();
     }
 
-    // Staff: unchanged full access.
-    match /{document=**} {
-      allow read, write: if isStaff();
+    // Staff: unchanged full access, except personal notes (below).
+    match /{collectionId}/{document=**} {
+      allow read, write: if isStaff() && collectionId != 'notes';
+    }
+
+    // Notes: the owner has full control and can share with others as viewers
+    // (sharedWith) or editors (editorIds, a subset of sharedWith). Who counts as
+    // a teammate is checked by the app; the rules make sure only the owner
+    // decides who has access, and that recipients stay within their role.
+    function noteOwner() {
+      return resource.data.ownerId == request.auth.uid;
+    }
+    function noteReader() {
+      return request.auth.uid in resource.data.get('sharedWith', []);
+    }
+    function noteEditor() {
+      return request.auth.uid in resource.data.get('editorIds', []);
+    }
+    function noteChangedKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+    // A list field changed by at most the caller's own uid (added or removed).
+    function onlyOwnUidChanged(field) {
+      let before = resource.data.get(field, []).toSet();
+      let after = request.resource.data.get(field, []).toSet();
+      return after.difference(before).union(before.difference(after)).hasOnly([request.auth.uid]);
+    }
+    function onlyLeaving() {
+      return !(request.auth.uid in request.resource.data.get('sharedWith', []))
+        && !(request.auth.uid in request.resource.data.get('editorIds', []))
+        && onlyOwnUidChanged('sharedWith') && onlyOwnUidChanged('editorIds');
+    }
+
+    match /notes/{noteId} {
+      allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid;
+      allow read: if signedIn() && (noteOwner() || noteReader());
+      allow delete: if signedIn() && noteOwner();
+      allow update: if signedIn() && (
+        (noteOwner() && request.resource.data.ownerId == request.auth.uid)
+        // Editors: title and content, signed as themselves; their own pin.
+        || (noteEditor()
+            && noteChangedKeys().hasOnly(['title', 'content', 'updatedAt', 'updatedBy', 'pinnedBy'])
+            && request.resource.data.updatedBy == request.auth.uid
+            && onlyOwnUidChanged('pinnedBy'))
+        // Any recipient: pin or unpin for themselves, or remove themselves.
+        || (noteReader()
+            && noteChangedKeys().hasOnly(['pinnedBy'])
+            && onlyOwnUidChanged('pinnedBy'))
+        || (noteReader()
+            && noteChangedKeys().hasOnly(['sharedWith', 'editorIds', 'pinnedBy'])
+            && onlyLeaving()
+            && onlyOwnUidChanged('pinnedBy'))
+      );
     }
 
     // Clients: own profile; may only touch login bookkeeping fields (never roles).

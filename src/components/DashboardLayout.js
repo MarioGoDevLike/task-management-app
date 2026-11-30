@@ -28,6 +28,7 @@ import {
   Moon,
   ChevronsUpDown,
   Music2,
+  NotebookPen,
 } from 'lucide-react';
 
 const SIDEBAR_KEY = 'workpilot-sidebar-collapsed';
@@ -587,12 +588,13 @@ const PAGES = {
   '/tasks': { title: 'Tasks', sub: 'Plan, track and deliver project work' },
   '/projects': { title: 'Projects', sub: 'Portfolio, progress and ownership' },
   '/calendar': { title: 'Calendar', sub: 'Deadlines and meetings' },
+  '/notes': { title: 'Notes', sub: 'Your private notes, formatted any way you like' },
   '/music': { title: 'Music', sub: 'Search YouTube and keep it playing while you work' },
   '/admin': { title: 'Dashboard', sub: 'Team, roles and workload' },
   '/settings': { title: 'Settings', sub: 'Workspace configuration' },
 };
 
-const GOTO_KEYS = { m: '/', t: '/tasks', p: '/projects', c: '/calendar', u: '/music', d: '/admin', s: '/settings' };
+const GOTO_KEYS = { m: '/', t: '/tasks', p: '/projects', c: '/calendar', n: '/notes', u: '/music', d: '/admin', s: '/settings' };
 
 function getInitials(user) {
   const name = user?.fullName || user?.email || '?';
@@ -688,6 +690,7 @@ const DashboardLayout = () => {
     '/tasks': true,
     '/projects': true,
     '/calendar': true,
+    '/notes': true,
     '/music': true,
     '/admin': isAdmin,
     '/settings': canOpenSettings,
@@ -772,6 +775,7 @@ const DashboardLayout = () => {
           {navItem('/tasks', ListTodo, 'Tasks', 'T')}
           {navItem('/projects', FolderKanban, 'Projects', 'P')}
           {navItem('/calendar', CalendarDays, 'Calendar', 'C')}
+          {navItem('/notes', NotebookPen, 'Notes', 'N')}
           {navItem('/music', Music2, 'Music', 'U')}
         </NavSection>
 

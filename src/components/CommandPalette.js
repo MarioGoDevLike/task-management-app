@@ -15,6 +15,7 @@ import {
   LogOut,
   Command,
   Music2,
+  NotebookPen,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
@@ -175,6 +176,7 @@ export function CommandPalette({ open, onClose, onCreateTask: onCreateTaskProp }
       { id: 'tasks', label: 'Tasks', hint: 'View kanban board', icon: ListTodo, action: () => navigate('/tasks') },
       { id: 'projects', label: 'Projects', hint: 'All projects and progress', icon: FolderKanban, action: () => navigate('/projects') },
       { id: 'calendar', label: 'Calendar', hint: 'View schedule', icon: CalendarDays, action: () => navigate('/calendar') },
+      { id: 'notes', label: 'Notes', hint: 'Your private notes', icon: NotebookPen, action: () => navigate('/notes') },
       { id: 'music', label: 'Music', hint: 'Search and play music', icon: Music2, action: () => navigate('/music') },
     ];
     if (isAdmin) {
