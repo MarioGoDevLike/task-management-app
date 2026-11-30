@@ -104,13 +104,13 @@ export function TimeReadout({ className }) {
 
 const Card = styled.div`
   border-radius: 12px;
-  padding: ${({ $collapsed }) => ($collapsed ? '4px' : '8px')};
+  padding: 8px;
   background: linear-gradient(160deg, rgba(111, 155, 255, 0.16), rgba(139, 92, 246, 0.12));
   border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   display: flex;
   flex-direction: column;
-  align-items: ${({ $collapsed }) => ($collapsed ? 'center' : 'stretch')};
+  align-items: stretch;
   gap: 8px;
   animation: wp-pop-in 360ms var(--wp-ease-spring) both;
 `;
@@ -252,7 +252,8 @@ const IconBtn = styled.button`
   }
 `;
 
-export default function MusicMiniPlayer({ collapsed, onNavigate }) {
+/** Now-playing card for the expanded sidebar (the collapsed sidebar shows none). */
+export default function MusicMiniPlayer({ onNavigate }) {
   const music = useMusic();
   const navigate = useNavigate();
   const { current, isPlaying } = music;
@@ -263,23 +264,6 @@ export default function MusicMiniPlayer({ collapsed, onNavigate }) {
     onNavigate?.();
   };
   const liked = music.isFavorite(current.id);
-
-  if (collapsed) {
-    return (
-      <Card $collapsed aria-label="Now playing">
-        <Art
-          $size={32}
-          type="button"
-          onClick={music.toggle}
-          title={`${isPlaying ? 'Pause' : 'Play'} · ${current.title}`}
-          aria-label={isPlaying ? 'Pause' : 'Play'}
-        >
-          <img src={current.thumb} alt="" />
-          <Bars $on={isPlaying} aria-hidden><i /><i /><i /></Bars>
-        </Art>
-      </Card>
-    );
-  }
 
   return (
     <Card aria-label="Now playing">

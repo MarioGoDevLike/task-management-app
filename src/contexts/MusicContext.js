@@ -7,9 +7,8 @@ import { loadYouTubeApi } from '../services/youtube';
  * Workspace music player.
  *
  * One YouTube iframe lives for as long as the dashboard is mounted, so playback
- * survives page changes. It sits in a fixed layer on <body>: on the Music page
- * it is laid over that page's "stage" element; everywhere else it is parked
- * off-screen and keeps playing.
+ * survives page changes. It is audio only: the iframe stays parked off-screen
+ * with YouTube's own controls off, and the app's controls drive it.
  *
  * Library (queue, likes, saved playlists, history, searches, volume, last position) is kept per
  * user in localStorage, so it is remembered on this device.
@@ -52,13 +51,11 @@ function writeLibrary(key, lib) {
 }
 
 const STATUS = { '-1': 'idle', 0: 'ended', 1: 'playing', 2: 'paused', 3: 'buffering', 5: 'cued' };
-const OFFSCREEN = 'position:fixed;left:-10000px;top:0;width:320px;height:180px;pointer-events:none;';
 
 export function MusicProvider({ userKey, children }) {
   const storeKey = `workly-music:${userKey || 'anon'}`;
   const [lib, setLib] = useState(() => readLibrary(storeKey));
   const [status, setStatus] = useState('idle');
-  const [stageEl, setStageEl] = useState(null);
 
   const libRef = useRef(lib);
   const positionRef = useRef(lib.position || 0);
@@ -99,6 +96,9 @@ export function MusicProvider({ userKey, children }) {
                 height: '100%',
                 playerVars: {
                   playsinline: 1,
+                  controls: 0,
+                  disablekb: 1,
+                  fs: 0,
                   rel: 0,
                   modestbranding: 1,
                   iv_load_policy: 3,
@@ -227,49 +227,6 @@ export function MusicProvider({ userKey, children }) {
     },
     []
   );
-
-  /* ----------------------------------------------------- stage positioning */
-
-  useEffect(() => {
-    const frame = frameRef.current;
-    if (!frame) return undefined;
-    if (!stageEl) {
-      frame.style.cssText = OFFSCREEN;
-      return undefined;
-    }
-    let raf;
-    let last = '';
-    const place = () => {
-      const r = stageEl.getBoundingClientRect();
-      const bounds = document.getElementById('main-content')?.getBoundingClientRect() || {
-        top: 0,
-        left: 0,
-        right: window.innerWidth,
-        bottom: window.innerHeight,
-      };
-      // Clip to the scroll area so the video never draws over the top bar.
-      const clip = [
-        Math.max(0, bounds.top - r.top),
-        Math.max(0, r.right - bounds.right),
-        Math.max(0, r.bottom - bounds.bottom),
-        Math.max(0, bounds.left - r.left),
-      ];
-      const css =
-        `position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;` +
-        'z-index:50;border-radius:14px;overflow:hidden;background:#000;' +
-        `clip-path:inset(${clip.map((c) => `${c}px`).join(' ')} round 14px);`;
-      if (css !== last) {
-        frame.style.cssText = css;
-        last = css;
-      }
-      raf = requestAnimationFrame(place);
-    };
-    place();
-    return () => {
-      cancelAnimationFrame(raf);
-      frame.style.cssText = OFFSCREEN;
-    };
-  }, [stageEl]);
 
   /* --------------------------------------------------------------- actions */
 
@@ -453,7 +410,6 @@ export function MusicProvider({ userKey, children }) {
       isFavorite: (id) => favoriteIds.has(id),
       playerRef,
       positionRef,
-      registerStage: setStageEl,
     }),
     [lib, actions, current, status, favoriteIds]
   );
@@ -461,7 +417,14 @@ export function MusicProvider({ userKey, children }) {
   return (
     <MusicContext.Provider value={value}>
       {children}
-      {createPortal(<div ref={frameRef} style={{ position: 'fixed', left: -10000, top: 0, width: 320, height: 180 }} />, document.body)}
+      {createPortal(
+        <div
+          ref={frameRef}
+          aria-hidden="true"
+          style={{ position: 'fixed', left: -10000, top: 0, width: 320, height: 180, pointerEvents: 'none' }}
+        />,
+        document.body
+      )}
     </MusicContext.Provider>
   );
 }

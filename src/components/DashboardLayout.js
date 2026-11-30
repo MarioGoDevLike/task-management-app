@@ -788,7 +788,7 @@ const DashboardLayout = () => {
         )}
 
         <SidebarFooter>
-          <MusicMiniPlayer collapsed={isCollapsed} onNavigate={closeSidebar} />
+          {!isCollapsed && <MusicMiniPlayer onNavigate={closeSidebar} />}
           <SidebarButton
             type="button"
             className="desktop-only"

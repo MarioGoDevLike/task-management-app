@@ -276,6 +276,69 @@ const Stage = styled.div`
     background: rgba(255, 255, 255, 0.12);
     border: 1px solid rgba(255, 255, 255, 0.2);
   }
+
+  /* Audio only: the song's artwork stands in for the video. */
+  .backdrop {
+    position: absolute;
+    inset: -20px;
+    background-size: cover;
+    background-position: center;
+    filter: blur(28px) saturate(1.3) brightness(0.55);
+  }
+  .art {
+    position: relative;
+    height: 62%;
+    aspect-ratio: 1;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
+    transition: transform 400ms var(--wp-ease-spring);
+    transform: scale(0.94);
+
+    &.playing {
+      transform: scale(1);
+    }
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scale(1.35); /* crops YouTube's letterboxing to a square */
+    }
+  }
+  .eq {
+    position: absolute;
+    right: 14px;
+    bottom: 12px;
+    height: 18px;
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+
+    i {
+      width: 3px;
+      height: 100%;
+      border-radius: 2px;
+      background: #fff;
+      transform-origin: bottom;
+      transform: scaleY(0.25);
+      animation: stage-eq 900ms ease-in-out infinite;
+      animation-play-state: paused;
+    }
+    i:nth-child(2) { animation-delay: -300ms; }
+    i:nth-child(3) { animation-delay: -600ms; }
+    i:nth-child(4) { animation-delay: -150ms; }
+    &.on i {
+      animation-play-state: running;
+    }
+  }
+  @keyframes stage-eq {
+    0%, 100% { transform: scaleY(0.25); }
+    50% { transform: scaleY(1); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .eq i { animation: none; }
+    .art { transition: none; }
+  }
 `;
 
 const NowMeta = styled.div`
@@ -983,7 +1046,7 @@ const TABS = ['results', 'playlists', 'queue', 'liked', 'history'];
 
 export default function MusicPage() {
   const music = useMusic();
-  const { current, isPlaying, registerStage } = music;
+  const { current, isPlaying } = music;
   const [query, setQuery] = useState(music.lastSearch?.query || '');
   const [results, setResults] = useState(music.lastSearch?.results || []);
   const [searching, setSearching] = useState(false);
@@ -1161,8 +1224,18 @@ export default function MusicPage() {
       </SearchArea>
 
       <PlayerCard aria-label="Now playing">
-        <Stage ref={current ? registerStage : undefined}>
-          {!current && (
+        <Stage>
+          {current ? (
+            <>
+              <span className="backdrop" style={{ backgroundImage: `url("${current.thumb}")` }} aria-hidden />
+              <span className={`art${isPlaying ? ' playing' : ''}`}>
+                <img src={current.thumb} alt="" />
+              </span>
+              <span className={`eq${isPlaying ? ' on' : ''}`} aria-hidden>
+                <i /><i /><i /><i />
+              </span>
+            </>
+          ) : (
             <div className="empty">
               <span className="disc"><Music2 size={22} /></span>
               Pick a song. It keeps playing while you work.
