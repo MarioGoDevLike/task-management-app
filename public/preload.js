@@ -13,5 +13,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
   minimize: () => ipcRenderer.invoke('minimize-window'),
   maximize: () => ipcRenderer.invoke('maximize-window'),
   close: () => ipcRenderer.invoke('close-window'),
+
+  // Google Chat tab (the page itself runs in an isolated <webview>).
+  googleChat: {
+    partition: 'persist:google-chat',
+    signOut: () => ipcRenderer.invoke('google-chat:sign-out'),
+    openExternal: () => ipcRenderer.invoke('google-chat:open-external'),
+  },
 });
 

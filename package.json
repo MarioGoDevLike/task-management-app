@@ -69,6 +69,8 @@
     "files": [
       "build/**/*",
       "public/electron.js",
+      "public/preload.js",
+      "public/googleChat.js",
       "public/icon.png",
       "backend/**/*",
       "node_modules/**/*"

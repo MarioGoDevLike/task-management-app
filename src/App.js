@@ -22,6 +22,7 @@ const SettingsPage = lazy(() => import('./components/SettingsPage'));
 const AdminDashboard = lazy(() => import('./components/AdminDashboard'));
 const MusicPage = lazy(() => import('./components/MusicPage'));
 const NotesPage = lazy(() => import('./components/NotesPage'));
+const ChatPage = lazy(() => import('./components/ChatPage'));
 const ClientSupportShell = lazy(() => import('./components/ClientSupportShell'));
 
 const AppContent = () => {
@@ -67,6 +68,7 @@ const AppContent = () => {
           <Route path="/tasks" element={<TaskManagement />} />
           <Route path="/projects" element={<ProjectsPage />} />
           <Route path="/calendar" element={<CalendarPage />} />
+          <Route path="/chat" element={<ChatPage />} />
           <Route path="/notes" element={<NotesPage />} />
           <Route path="/music" element={<MusicPage />} />
           <Route path="/admin" element={<AdminDashboard />} />

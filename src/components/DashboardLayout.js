@@ -11,6 +11,7 @@ import { PageSkeleton } from './AppLoader';
 import { hasPermission } from '../utils/permissions';
 import { MusicProvider } from '../contexts/MusicContext';
 import MusicMiniPlayer from './MusicMiniPlayer';
+import GoogleChatHost from './GoogleChatHost';
 import {
   LayoutDashboard,
   ListTodo,
@@ -29,6 +30,7 @@ import {
   ChevronsUpDown,
   Music2,
   NotebookPen,
+  MessagesSquare,
 } from 'lucide-react';
 
 const SIDEBAR_KEY = 'workpilot-sidebar-collapsed';
@@ -149,6 +151,33 @@ const NavHeading = styled.div`
   color: var(--wp-text-subtle);
   padding: 6px 10px 4px;
   ${({ $collapsed }) => ($collapsed ? 'visibility: hidden; height: 8px; padding: 0;' : '')}
+`;
+
+const NavBadge = styled.span`
+  margin-left: auto;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--wp-error);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+
+  ${({ $collapsed }) =>
+    $collapsed
+      ? `position: absolute;
+         top: 2px;
+         right: 4px;
+         min-width: 15px;
+         height: 15px;
+         padding: 0 3px;
+         font-size: 9px;
+         line-height: 15px;`
+      : ''}
 `;
 
 const StyledNavLink = styled(NavLink)`
@@ -370,6 +399,7 @@ const DropdownItem = styled.button`
 `;
 
 const ContentArea = styled.main`
+  position: relative; /* anchors the Google Chat layer */
   flex: 1;
   height: 100dvh;
   display: flex;
@@ -588,13 +618,14 @@ const PAGES = {
   '/tasks': { title: 'Tasks', sub: 'Plan, track and deliver project work' },
   '/projects': { title: 'Projects', sub: 'Portfolio, progress and ownership' },
   '/calendar': { title: 'Calendar', sub: 'Deadlines and meetings' },
+  '/chat': { title: 'Chat', sub: 'Google Chat, right inside Workly' },
   '/notes': { title: 'Notes', sub: 'Your private notes, formatted any way you like' },
   '/music': { title: 'Music', sub: 'Search YouTube and keep it playing while you work' },
   '/admin': { title: 'Dashboard', sub: 'Team, roles and workload' },
   '/settings': { title: 'Settings', sub: 'Workspace configuration' },
 };
 
-const GOTO_KEYS = { m: '/', t: '/tasks', p: '/projects', c: '/calendar', n: '/notes', u: '/music', d: '/admin', s: '/settings' };
+const GOTO_KEYS = { m: '/', t: '/tasks', p: '/projects', c: '/calendar', h: '/chat', n: '/notes', u: '/music', d: '/admin', s: '/settings' };
 
 function getInitials(user) {
   const name = user?.fullName || user?.email || '?';
@@ -626,6 +657,7 @@ const DashboardLayout = () => {
   const [isCollapsed, setIsCollapsed] = useState(readCollapsed);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  const [chatUnread, setChatUnread] = useState(0);
   const userMenuRef = useRef(null);
   const dropdownRef = useRef(null);
   const [menuPos, setMenuPos] = useState(null);
@@ -690,6 +722,7 @@ const DashboardLayout = () => {
     '/tasks': true,
     '/projects': true,
     '/calendar': true,
+    '/chat': true,
     '/notes': true,
     '/music': true,
     '/admin': isAdmin,
@@ -723,17 +756,23 @@ const DashboardLayout = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [navigate, handleCreateTask, canCreateTask]);
 
-  const navItem = (to, Icon, label, key, end) => (
+  const navItem = (to, Icon, label, key, end, badge = 0) => (
     <StyledNavLink
       to={to}
       end={end}
       $collapsed={isCollapsed}
       onClick={closeSidebar}
-      title={isCollapsed ? label : undefined}
+      title={isCollapsed ? (badge ? `${label} (${badge} unread)` : label) : undefined}
+      aria-label={badge ? `${label}, ${badge} unread` : undefined}
     >
       <Icon size={16} aria-hidden />
       <span className="nav-label">{label}</span>
-      {key && <Kbd $dark className="nav-key">G {key}</Kbd>}
+      {badge > 0 && (
+        <NavBadge $collapsed={isCollapsed} aria-hidden>
+          {badge > 99 ? '99+' : badge}
+        </NavBadge>
+      )}
+      {key && !badge && <Kbd $dark className="nav-key">G {key}</Kbd>}
     </StyledNavLink>
   );
 
@@ -775,6 +814,7 @@ const DashboardLayout = () => {
           {navItem('/tasks', ListTodo, 'Tasks', 'T')}
           {navItem('/projects', FolderKanban, 'Projects', 'P')}
           {navItem('/calendar', CalendarDays, 'Calendar', 'C')}
+          {navItem('/chat', MessagesSquare, 'Chat', 'H', false, chatUnread)}
           {navItem('/notes', NotebookPen, 'Notes', 'N')}
           {navItem('/music', Music2, 'Music', 'U')}
         </NavSection>
@@ -883,6 +923,7 @@ const DashboardLayout = () => {
             </div>
           </Suspense>
         </PageScroll>
+        <GoogleChatHost active={location.pathname === '/chat'} onUnreadChange={setChatUnread} />
       </ContentArea>
 
       <CommandPalette

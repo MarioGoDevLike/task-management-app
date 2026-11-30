@@ -1,6 +1,7 @@
 const { app, BrowserWindow, Menu, shell } = require('electron');
 const isDev = require('electron-is-dev');
 const path = require('path');
+const googleChat = require('./googleChat');
 
 let mainWindow;
 
@@ -16,6 +17,8 @@ function createWindow() {
       contextIsolation: true,
       enableRemoteModule: false,
       webSecurity: true,
+      // Only for the Google Chat tab; googleChat.guardWebviews locks down what may attach.
+      webviewTag: true,
       preload: path.join(__dirname, 'preload.js')
     },
     icon: path.join(__dirname, 'icon.png'),
@@ -36,6 +39,7 @@ function createWindow() {
     ? 'http://localhost:3000'
     : `file://${path.join(__dirname, '../build/index.html')}`;
   
+  googleChat.guardWebviews(mainWindow.webContents);
   mainWindow.loadURL(startUrl);
 
   // Show window when ready to prevent visual flash
@@ -159,7 +163,10 @@ function createMenu() {
 }
 
 // App event listeners
-app.whenReady().then(createWindow);
+app.whenReady().then(() => {
+  googleChat.registerGoogleChat();
+  createWindow();
+});
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
@@ -175,6 +182,8 @@ app.on('activate', () => {
 
 // Security: Prevent new window creation
 app.on('web-contents-created', (event, contents) => {
+  // The Google Chat view has its own rules (it must reach Google's sign-in pages).
+  if (googleChat.secureGuest(contents)) return;
   contents.on('new-window', (event, navigationUrl) => {
     event.preventDefault();
     shell.openExternal(navigationUrl);
@@ -183,6 +192,7 @@ app.on('web-contents-created', (event, contents) => {
 
 // Prevent default behavior of opening links in external browser
 app.on('web-contents-created', (event, contents) => {
+  if (contents.getType() === 'webview') return; // Google Chat: see googleChat.secureGuest
   contents.on('will-navigate', (event, navigationUrl) => {
     const parsedUrl = new URL(navigationUrl);
     
